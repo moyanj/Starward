@@ -56,6 +56,7 @@ public sealed partial class FindGamesDialog : ContentDialogBase
                 string[] steamRoots =
                 [
                     Path.Combine(home, ".local", "share", "Steam"),
+                    Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
                     Path.Combine(home, ".steam", "steam"),
                     Path.Combine(home, ".steam", "root"),
                 ];
