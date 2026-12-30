@@ -61,16 +61,13 @@ public sealed partial class GameAccountSwitcher : UserControl
         {
             if (SetProperty(ref field, value) && value is not null)
             {
-                CanChangeGameAccount = OperatingSystem.IsWindows();
+                CanChangeGameAccount = true;
             }
         }
     }
 
 
     public bool CanChangeGameAccount { get; set => SetProperty(ref field, value); }
-
-
-    public bool IsRegistryAccountSwitchUnsupported => !OperatingSystem.IsWindows();
 
 
     public void UpdateGameAccount()

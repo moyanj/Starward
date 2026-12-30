@@ -14,12 +14,9 @@
     </UserControl.Resources>
 
     <StackPanel Name="StackPanel_Account"
-                Spacing="8">
-        <InfoBar IsClosable="False"
-                 IsOpen="{x:Bind IsRegistryAccountSwitchUnsupported}"
-                 Severity="Informational"
-                 Title="{x:Bind lang:Lang.GameSettingPage_FeatureNotSupported, Mode=OneTime}" />
-        <StackPanel Height="40" Orientation="Horizontal" Spacing="16">
+                Height="40"
+                Orientation="Horizontal"
+                Spacing="16">
 
         <!--  账号列表  -->
         <Grid Background="{ThemeResource CustomAcrylicBrush}"
@@ -149,6 +146,7 @@
                 </Button.Flyout>
             </Button>
         </Grid>
-        </StackPanel>
+
+
     </StackPanel>
 </UserControl>
