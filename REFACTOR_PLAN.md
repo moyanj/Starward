@@ -118,6 +118,7 @@ Linux 自动更新不属于产品支持范围。删除的是 Linux 应用里的�
 ### 游戏选择、安装和设置
 
 - `src/Starward/Features/GameSelector/FindGamesDialog.xaml.cs`、`LauncherConfigView.xaml.cs`、`GameEntryService.cs`、`PinnedGameIcon.cs`：保留 Linux 路径扫描、安装目录与图标逻辑；清理 Windows 注册表/盘符枚举分支。
+- `LauncherConfigView.xaml.cs` 游戏资源占用扫描现已只使用 `Starward.GameInstall.FileSystemAdapter` 的 Linux 文件身份/枚举实现；移除 Kernel32 目录查询、volume identity 的 Windows 分支和 `Vanara.PInvoke` 引用。Release 构建验证通过。
 - `src/Starward/Features/GameSetting/GameSettingPage.xaml(.cs)`、`GameSettingService.cs`：保留游戏配置读写、分辨率等支持项；Starward HDR UI/写入入口已移除，`GameSettingService` 的注册表/JSON 双实现已收敛为 Linux per-game JSON 唯一路径。
 - `src/Starward/Features/GameInstall/CutsceneResourceWindow.xaml(.cs)`、`InstallGameDialog.xaml(.cs)`、`PreDownloadDialog.xaml(.cs)`、`PreMerge/`：保留 Linux 已在用的安装/资源路径和任务进度；删 Windows-only 文件对话框、盘符和启动后更新逻辑。
 - `src/Starward/Features/GameLauncher/StartGameButton.xaml(.cs)`、`GameLauncherPage.xaml(.cs)`、`GameLauncherSettingDialog.xaml(.cs)`、`GameNoticeService.cs`、`GameNoticeWindow.xaml(.cs)`、`GameBannerAndPost.xaml(.cs)`：保留页面/公告/启动交互；将服务实现收敛到 Linux，移除 Windows Registry、Windowing、系统通知分支。云游戏入口暂不删除。

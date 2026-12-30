@@ -21,10 +21,8 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Vanara.PInvoke;
 using Windows.System;
 
 
@@ -291,20 +289,7 @@ public sealed partial class LauncherConfigView : UserControl
             List<GameFileItem> upserts = new();
             if (FileSystemAdapter.SupportsHardLinks(model.InstallPath))
             {
-                ulong volumeSerialNumber;
-                if (OperatingSystem.IsWindows())
-                {
-                    using Kernel32.SafeHFILE volumeHandle = Kernel32.CreateFile(
-                        model.InstallPath,
-                        Kernel32.FileAccess.GENERIC_READ,
-                        FileShare.ReadWrite | FileShare.Delete,
-                        null,
-                        FileMode.Open,
-                        FileFlagsAndAttributes.FILE_FLAG_BACKUP_SEMANTICS,
-                        HFILE.NULL);
-                    volumeSerialNumber = Kernel32.GetFileInformationByHandleEx<Kernel32.FILE_ID_INFO>(volumeHandle, Kernel32.FILE_INFO_BY_HANDLE_CLASS.FileIdInfo).VolumeSerialNumber;
-                }
-                else if (!FileSystemAdapter.TryGetFileIdentity(model.InstallPath, out volumeSerialNumber, out _, out _))
+                if (!FileSystemAdapter.TryGetFileIdentity(model.InstallPath, out ulong volumeSerialNumber, out _, out _))
                 {
                     _logger.LogWarning("Unable to read volume identity for game install path {InstallPath}; hard-link accounting will be unavailable.", model.InstallPath);
                     volumeSerialNumber = 0;
@@ -464,70 +449,6 @@ public sealed partial class LauncherConfigView : UserControl
     }
 
 
-#if WINDOWS
-    private List<(string Path, long LastWriteTime, long Size, long FileIdLow, long FileIdHigh)> GetFilesFromFolder(string path, CancellationToken cancellation)
-    {
-        List<(string Path, long LastWriteTime, long Size, long FileIdLow, long FileIdHigh)> files = new();
-        List<string> folders = [path, .. Directory.EnumerateDirectories(path, "*", SearchOption.AllDirectories)];
-
-        const int bufferSize = 64 * 1024;
-        nint buffer = Marshal.AllocHGlobal(bufferSize);
-        try
-        {
-            int fileNameOffset = Marshal.OffsetOf<Kernel32.FILE_ID_EXTD_DIR_INFO>(nameof(Kernel32.FILE_ID_EXTD_DIR_INFO.FileName)).ToInt32();
-            foreach (string folder in folders)
-            {
-                cancellation.ThrowIfCancellationRequested();
-                using Kernel32.SafeHFILE handle = Kernel32.CreateFile(
-                    folder,
-                    Kernel32.FileAccess.GENERIC_READ,
-                    FileShare.ReadWrite | FileShare.Delete,
-                    null,
-                    FileMode.Open,
-                    FileFlagsAndAttributes.FILE_FLAG_BACKUP_SEMANTICS,
-                    HFILE.NULL);
-                if (handle.IsInvalid)
-                {
-                    continue;
-                }
-
-                while (true)
-                {
-                    cancellation.ThrowIfCancellationRequested();
-                    if (!Kernel32.GetFileInformationByHandleEx(handle, Kernel32.FILE_INFO_BY_HANDLE_CLASS.FileIdExtdDirectoryInfo, buffer, bufferSize))
-                    {
-                        break;
-                    }
-
-                    for (int offset = 0; ;)
-                    {
-                        Kernel32.FILE_ID_EXTD_DIR_INFO info = Marshal.PtrToStructure<Kernel32.FILE_ID_EXTD_DIR_INFO>(buffer + offset);
-                        if ((info.FileAttributes & FileFlagsAndAttributes.FILE_ATTRIBUTE_DIRECTORY) == 0)
-                        {
-                            string name = Marshal.PtrToStringUni(buffer + offset + fileNameOffset, (int)(info.FileNameLength / 2)) ?? "";
-                            if (name.Length > 0)
-                            {
-                                long lastWriteTime = ((long)(uint)info.LastWriteTime.dwHighDateTime << 32) | (uint)info.LastWriteTime.dwLowDateTime;
-                                var fileItem = new GameFileItem { FileId = info.FileId };
-                                files.Add((System.IO.Path.Combine(folder, name), lastWriteTime, info.EndOfFile, fileItem.FileIdLow, fileItem.FileIdHigh));
-                            }
-                        }
-                        if (info.NextEntryOffset == 0)
-                        {
-                            break;
-                        }
-                        offset += (int)info.NextEntryOffset;
-                    }
-                }
-            }
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(buffer);
-        }
-        return files;
-    }
-#else
     private List<(string Path, long LastWriteTime, long Size, long FileIdLow, long FileIdHigh)> GetFilesFromFolder(string path, CancellationToken cancellation)
     {
         List<(string Path, long LastWriteTime, long Size, long FileIdLow, long FileIdHigh)> files = new();
@@ -557,7 +478,6 @@ public sealed partial class LauncherConfigView : UserControl
         }
         return files;
     }
-#endif
 
 
     private void HandleGameInstallPathChangedMessage(object sender, GameInstallPathChangedMessage m)
