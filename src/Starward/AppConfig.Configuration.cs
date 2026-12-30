@@ -155,7 +155,10 @@ public static partial class AppConfig
 
     private static string GetXdgDirectory(string variable, string fallback)
     {
-        string value = Environment.GetEnvironmentVariable(variable) ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), fallback);
+        string? configuredPath = Environment.GetEnvironmentVariable(variable);
+        string value = !string.IsNullOrWhiteSpace(configuredPath) && Path.IsPathFullyQualified(configuredPath)
+            ? configuredPath
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), fallback);
         return Path.GetFullPath(value);
     }
 
