@@ -69,17 +69,6 @@ public sealed partial class GameSettingPage : PageBase
     }
 
 
-    protected override void OnUnloaded()
-    {
-        if (_displayInformation is not null)
-        {
-            _displayInformation.AdvancedColorInfoChanged -= _displayInformation_AdvancedColorInfoChanged;
-            _displayInformation.Dispose();
-            _displayInformation = null!;
-        }
-    }
-
-
     public bool IsBaseSettingEnable { get; set => SetProperty(ref field, value); }
 
     public bool IsLanguageSettingEnable { get; set => SetProperty(ref field, value); }
@@ -189,24 +178,6 @@ public sealed partial class GameSettingPage : PageBase
     }
 
 
-    public bool EnableGenshinHDR
-    {
-        get;
-        set
-        {
-            if (SetProperty(ref field, value))
-            {
-                IsApplyButtonEnable = true;
-            }
-        }
-    }
-
-
-    public bool HDRNotSupported { get; set => SetProperty(ref field, value); }
-
-    public bool HDRNotEnabled { get; set => SetProperty(ref field, value); }
-
-
     private async Task InitializeGameSettingAsync()
     {
         try
@@ -231,11 +202,6 @@ public sealed partial class GameSettingPage : PageBase
             if (CurrentGameBiz.Game is GameBiz.hk4e)
             {
                 IsGraphicsSettingEnable = true;
-                StackPanel_GenshinHDR.Visibility = Visibility.Visible;
-                EnableGenshinHDR = AppConfig.EnableGenshinHDR;
-                _displayInformation = DisplayInformation.CreateForWindowId(this.XamlRoot.GetAppWindow().Id);
-                _displayInformation.AdvancedColorInfoChanged += _displayInformation_AdvancedColorInfoChanged;
-                UpdateHdrState(_displayInformation);
             }
             StartArgument = AppConfig.GetStartArgument(CurrentGameId);
             //UsePopupWindow = AppConfig.GetUsePopupWindow(CurrentGameId);
@@ -391,26 +357,6 @@ public sealed partial class GameSettingPage : PageBase
 
 
     [RelayCommand]
-    private async Task OpenGenshinHDRLumianceSettingWindow()
-    {
-        try
-        {
-            WeakReferenceMessenger.Default.Send(new MainWindowDragRectAdaptToGameIconMessage(true));
-            await new GenshinHDRLuminanceSettingDialog { XamlRoot = this.XamlRoot, CurrentGameBiz = this.CurrentGameBiz }.ShowAsync();
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-        }
-        finally
-        {
-            WeakReferenceMessenger.Default.Send(new MainWindowDragRectAdaptToGameIconMessage());
-        }
-    }
-
-
-
-    [RelayCommand]
     private void ApplySetting()
     {
         try
@@ -442,11 +388,6 @@ public sealed partial class GameSettingPage : PageBase
                 {
                     GameSettingService.SetStarRailFPSIndex(CurrentGameBiz, StarRailFpsIndex);
                 }
-                if (CurrentGameBiz.Game is GameBiz.hk4e)
-                {
-                    AppConfig.EnableGenshinHDR = EnableGenshinHDR;
-                    GameSettingService.SetGenshinEnableHDR(CurrentGameBiz, EnableGenshinHDR);
-                }
             }
             // 游戏运行时应用的设置无法生效
             ErrorMessage = Lang.GameSettingPage_SettingNotEffect;
@@ -457,35 +398,6 @@ public sealed partial class GameSettingPage : PageBase
             ErrorMessage = ex.Message;
             _logger.LogError(ex, "Apply Setting");
         }
-    }
-
-
-
-    private DisplayInformation _displayInformation;
-
-    private void _displayInformation_AdvancedColorInfoChanged(DisplayInformation sender, object args)
-    {
-        UpdateHdrState(sender);
-    }
-
-
-    private void UpdateHdrState(DisplayInformation displayInformation)
-    {
-        try
-        {
-            HDRNotEnabled = false;
-            HDRNotSupported = false;
-            var info = displayInformation.GetAdvancedColorInfo();
-            if (!info.IsAdvancedColorKindAvailable(DisplayAdvancedColorKind.HighDynamicRange))
-            {
-                HDRNotSupported = true;
-            }
-            else if (info.CurrentAdvancedColorKind is not DisplayAdvancedColorKind.HighDynamicRange)
-            {
-                HDRNotEnabled = true;
-            }
-        }
-        catch { }
     }
 
 

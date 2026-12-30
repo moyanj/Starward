@@ -34,7 +34,6 @@ internal static class GameSettingService
 
     private const string GENERAL_DATA_V2_ScreenSettingData_h1916288658 = "GENERAL_DATA_V2_ScreenSettingData_h1916288658";
 
-    private const string WINDOWS_HDR_ON_h3132281285 = "WINDOWS_HDR_ON_h3132281285";
 
 
     public static GraphicsSettings_PCResolution_h431323223? GetGameResolutionSetting(GameBiz biz)
@@ -247,18 +246,6 @@ internal static class GameSettingService
 
 
 
-    public static void SetGenshinEnableHDR(GameBiz biz, bool enableHDR)
-    {
-        if (biz.Game is GameBiz.hk4e)
-        {
-            string key = biz.GetGameRegistryKey();
-            WriteValue(key, WINDOWS_HDR_ON_h3132281285, enableHDR ? 1 : 0);
-        }
-    }
-
-
-
-
 
     public static (int MaxLuminance, int SceneLuminance, int UILuminance) GetGenshinHDRLuminance(GameBiz biz)
     {
@@ -286,29 +273,6 @@ internal static class GameSettingService
     }
 
 
-
-    public static void SetGenshinHDRLuminance(GameBiz biz, int maxLuminance, int sceneLuminance, int uiLuminance)
-    {
-        maxLuminance = Math.Clamp(maxLuminance, 300, 2000);
-        sceneLuminance = Math.Clamp(sceneLuminance, 100, 500);
-        uiLuminance = Math.Clamp(uiLuminance, 150, 550);
-        if (biz.Game is GameBiz.hk4e)
-        {
-            string key = biz.GetGameRegistryKey();
-            byte[]? data = ReadValue(key, GENERAL_DATA_h2389025596, null) as byte[];
-            JsonNode? node = null;
-            if (data is not null)
-            {
-                string str = Encoding.UTF8.GetString(data).TrimEnd('\0');
-                node = JsonNode.Parse(str);
-                node?["maxLuminosity"] = maxLuminance;
-                node?["scenePaperWhite"] = sceneLuminance;
-                node?["uiPaperWhite"] = uiLuminance;
-            }
-            string value = $"{node?.ToJsonString() ?? ($$"""{"maxLuminosity":{{maxLuminance}},"scenePaperWhite":{{sceneLuminance}},"uiPaperWhite":{{uiLuminance}}""")}\0";
-            WriteValue(key, GENERAL_DATA_h2389025596, Encoding.UTF8.GetBytes(value));
-        }
-    }
 
     private static readonly object LinuxStoreLock = new();
 

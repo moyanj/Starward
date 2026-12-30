@@ -161,15 +161,6 @@ public static partial class AppConfig
     }
 
     /// <summary>
-    /// 原神HDR
-    /// </summary>
-    public static bool EnableGenshinHDR
-    {
-        get => GetValue(false);
-        set => SetValue(value);
-    }
-
-    /// <summary>
     /// 截图文件夹
     /// </summary>
     public static string? ScreenshotFolder

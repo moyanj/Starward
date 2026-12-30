@@ -16,7 +16,7 @@
 
 ## 2026-12-30 · 当前代码功能分级
 
-以下分级以 `src/Starward/Starward.Linux.csproj` 的实际编译清单、Linux 平台实现和 Linux 分支中的明确拒绝路径为准；“完整”表示代码层已接入 Linux，不替代不同桌面环境、真实账号和游戏运行时的端到端验收。
+以下分级以 `src/Starward/Starward.csproj` 的实际编译清单、Linux 平台实现和 Linux 分支中的明确拒绝路径为准；“完整”表示代码层已接入 Linux，不替代不同桌面环境、真实账号和游戏运行时的端到端验收。
 
 ### 完整实现
 

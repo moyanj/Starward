@@ -115,30 +115,6 @@
                                    TextWrapping="Wrap" />
                     </StackPanel>
 
-                    <!--  原神 HDR  -->
-                    <StackPanel x:Name="StackPanel_GenshinHDR"
-                                Spacing="8"
-                                Visibility="Collapsed">
-                        <TextBlock FontWeight="Bold" Text="HDR" />
-                        <CheckBox Content="{x:Bind lang:Lang.GameSettingPage_EnableHDR, Mode=OneTime}" IsChecked="{x:Bind EnableGenshinHDR, Mode=TwoWay}" />
-                        <Button Command="{x:Bind OpenGenshinHDRLumianceSettingWindowCommand}" Content="{x:Bind lang:Lang.GameSettingPage_HDRBrightnessSetting, Mode=OneTime}" />
-                        <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   Text="{x:Bind lang:Lang.GameSettingPage_IfYouHaveMultipleMonitorsYouNeedToSetTheHDRSupportedMonitorAsThePrimaryDisplay, Mode=OneTime}"
-                                   TextWrapping="Wrap" />
-                        <InfoBar Title="{x:Bind lang:Lang.GameSettingPage_TheCurrentMonitorDoesNotSupportHDR, Mode=OneTime}"
-                                 Margin="0,0,24,0"
-                                 IsClosable="False"
-                                 IsOpen="True"
-                                 Severity="Warning"
-                                 Visibility="{x:Bind HDRNotSupported}" />
-                        <InfoBar Title="{x:Bind lang:Lang.GameSettingPage_WindowsHDRIsNotTurnedOn, Mode=OneTime}"
-                                 Margin="0,0,24,0"
-                                 IsClosable="False"
-                                 IsOpen="True"
-                                 Severity="Warning"
-                                 Visibility="{x:Bind HDRNotEnabled}" />
-                    </StackPanel>
-
                 </StackPanel>
 
 

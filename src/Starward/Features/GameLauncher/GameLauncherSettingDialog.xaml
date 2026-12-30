@@ -523,32 +523,6 @@
                             </ComboBox>
                         </StackPanel>
 
-                        <!--  原神 HDR  -->
-                        <StackPanel x:Name="StackPanel_GenshinHDR" Visibility="Collapsed">
-                            <TextBlock FontWeight="Bold" Text="HDR" />
-                            <CheckBox Margin="0,4,0,0"
-                                      Content="{x:Bind lang:Lang.GameSettingPage_EnableHDR, Mode=OneTime}"
-                                      IsChecked="{x:Bind EnableGenshinHDR, Mode=TwoWay}" />
-                            <TextBlock Margin="0,4,0,0"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       Text="{x:Bind lang:Lang.GameSettingPage_IfYouHaveMultipleMonitorsYouNeedToSetTheHDRSupportedMonitorAsThePrimaryDisplay, Mode=OneTime}"
-                                       TextWrapping="Wrap" />
-                            <InfoBar Title="{x:Bind lang:Lang.GameSettingPage_TheCurrentMonitorDoesNotSupportHDR, Mode=OneTime}"
-                                     Margin="0,12,0,0"
-                                     BorderThickness="0"
-                                     IsClosable="False"
-                                     IsOpen="True"
-                                     Severity="Warning"
-                                     Visibility="{x:Bind HDRNotSupported}" />
-                            <InfoBar Title="{x:Bind lang:Lang.GameSettingPage_WindowsHDRIsNotTurnedOn, Mode=OneTime}"
-                                     Margin="0,12,0,0"
-                                     BorderThickness="0"
-                                     IsClosable="False"
-                                     IsOpen="True"
-                                     Severity="Warning"
-                                     Visibility="{x:Bind HDRNotEnabled}" />
-                        </StackPanel>
-
                         <!--  星铁帧率  -->
                         <StackPanel x:Name="StackPanel_StarRailFPS" Visibility="Collapsed">
                             <TextBlock VerticalAlignment="Bottom"

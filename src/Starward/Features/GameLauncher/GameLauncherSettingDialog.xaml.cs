@@ -1,7 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
-using Microsoft.Graphics.Display;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -762,11 +761,7 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
         {
             if (CurrentGameId.GameBiz.Game is GameBiz.hk4e)
             {
-                StackPanel_GenshinHDR.Visibility = Visibility.Visible;
                 NavigationViewItem_GraphicsSetting.Visibility = Visibility.Visible;
-                _displayInformation = DisplayInformation.CreateForWindowId(this.XamlRoot.GetAppWindow().Id);
-                _displayInformation.AdvancedColorInfoChanged += DisplayInformation_AdvancedColorInfoChanged;
-                UpdateHdrState(_displayInformation);
             }
             if (CurrentGameId.GameBiz.Game is GameBiz.hkrpg)
             {
@@ -801,57 +796,8 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
     {
         try
         {
-            if (_displayInformation is not null)
-            {
-                _displayInformation.AdvancedColorInfoChanged -= DisplayInformation_AdvancedColorInfoChanged;
-                _displayInformation.Dispose();
-                _displayInformation = null;
-            }
             ComboBox_DXRenderMode.SelectionChanged -= ComboBox_DXRenderMode_SelectionChanged;
             ComboBox_StarRailFPS.SelectionChanged -= ComboBox_StarRailFPS_SelectionChanged;
-        }
-        catch { }
-    }
-
-
-
-    private DisplayInformation? _displayInformation;
-
-    public bool EnableGenshinHDR
-    {
-        get; set
-        {
-            if (SetProperty(ref field, value))
-            {
-                AppConfig.EnableGenshinHDR = value;
-            }
-        }
-    } = AppConfig.EnableGenshinHDR;
-
-    public bool HDRNotSupported { get; set => SetProperty(ref field, value); }
-
-    public bool HDRNotEnabled { get; set => SetProperty(ref field, value); }
-
-    private void DisplayInformation_AdvancedColorInfoChanged(DisplayInformation sender, object args)
-    {
-        UpdateHdrState(sender);
-    }
-
-    private void UpdateHdrState(DisplayInformation displayInformation)
-    {
-        try
-        {
-            HDRNotEnabled = false;
-            HDRNotSupported = false;
-            var info = displayInformation.GetAdvancedColorInfo();
-            if (!info.IsAdvancedColorKindAvailable(DisplayAdvancedColorKind.HighDynamicRange))
-            {
-                HDRNotSupported = true;
-            }
-            else if (info.CurrentAdvancedColorKind is not DisplayAdvancedColorKind.HighDynamicRange)
-            {
-                HDRNotEnabled = true;
-            }
         }
         catch { }
     }

@@ -18,7 +18,7 @@
 - `src/Starward/Features/Background/AppBackground.cs`
 - `src/Starward/Features/Background/AppBackground.xaml`
 - `src/Starward/Features/Background/BackgroundService.cs`
-- `src/Starward/Starward.Linux.csproj`
+- `src/Starward/Starward.csproj`
 - `tools/linux/UnoMediaPlayerPatch/`
 
 这些改动涉及 Uno/Linux 媒体播放器与背景视频探索。本计划不覆盖、不回滚、不重写它们。阶段 0 先检查 diff 和补丁目的，再以这些文件的当前工作区版本为基线；媒体补丁若验证有效，应先定型并保留，再继续收敛背景代码。
@@ -29,7 +29,7 @@
 
 ### 文件
 
-- `src/Starward/Starward.Linux.csproj`：记录当前所有显式 `Compile`、`Page`、`Remove`、PackageReference、ProjectReference 和自定义 Target。
+- `src/Starward/Starward.csproj`：记录当前所有显式 `Compile`、`Page`、`Remove`、PackageReference、ProjectReference 和自定义 Target。
 - `Starward.slnx`：确认 Linux 主项目、测试项目和仍被引用的库项目；保留工作区当前改动。
 - `src/Starward/Program.cs`、`src/Starward/App.xaml`、`src/Starward/App.xaml.cs`：记录启动到主窗口的实际调用链。
 - `src/Starward/AppConfig.cs`、`src/Starward/AppConfig.Setting.cs`、`src/Starward/AppConfig.ServiceProvider.cs`：盘点配置字段和服务注册引用。
@@ -69,11 +69,11 @@ Linux 自动更新不属于产品支持范围。删除的是 Linux 应用里的�
 
 ### 1C. HDR、Win2D 与桌面组件
 
-- Linux 项目清单：`src/Starward/Starward.Linux.csproj` 确认未纳入 HDR dialog、Win2D painter 和 Windows 桌面组件；保持不纳入，不用扫描把它们重新引入。
+- Linux 项目清单：`src/Starward/Starward.csproj` 确认未纳入 HDR dialog、Win2D painter 和 Windows 桌面组件；保持不纳入，不用扫描把它们重新引入。
 - HDR UI/逻辑：从 `src/Starward/Features/GameSetting/GameSettingPage.xaml`、`GameSettingPage.xaml.cs` 移除 HDR 控件、命令和状态；从 `src/Starward/Features/GameLauncher/GameLauncherSettingDialog.xaml`、`GameLauncherSettingDialog.xaml.cs` 移除仅属于 Starward HDR 开关/能力检测的 UI 与分支。
 - HDR 设置数据：审计并清理 `src/Starward/AppConfig.Setting.cs`、`src/Starward/Features/GameSetting/GameSettingService.cs` 中 `EnableGenshinHDR` 等只服务 Starward HDR 的字段/方法。若它们与游戏配置文件中原有字段共用，保留底层通用配置读写，但不提供 Starward HDR 控制入口。
 - Windows 桌面组件：检查 `src/Starward/Features/Widget/`、`src/Starward/Features/GamepadControl/`、`src/Starward/Features/GameSetting/GenshinHDRLuminanceSettingDialog.xaml(.cs)` 和相关资源；依赖 Win2D 的桌面窗口/绘图代码在无引用后从 Linux-only 分支删除。Widget 数据/API 服务若被便笺或页面复用则保留。
-- 依赖：从 `src/Starward/Starward.Linux.csproj` 移除仅服务被删除控件的 Win2D/Windows 图形包（若目前没有显式引用则无需操作）。
+- 依赖：从 `src/Starward/Starward.csproj` 移除仅服务被删除控件的 Win2D/Windows 图形包（若目前没有显式引用则无需操作）。
 
 **完成条件：** Linux 设置/游戏配置中不显示 Starward HDR 功能；Linux 项目没有被移除的 HDR/Win2D 窗口或绘制类型依赖；游戏/驱动/桌面自己的 HDR 能力不被拦截。
 
@@ -150,7 +150,7 @@ Linux 自动更新不属于产品支持范围。删除的是 Linux 应用里的�
 - `src/Starward/Features/Screenshot/ScreenCaptureContext.cs`、`ScreenCaptureService.cs`、`ScreenCaptureHelper.cs`、`ScreenCaptureInfoWindow.xaml(.cs)` 中仅供 Windows 原生窗口捕获的部分；共享截图模型/文件管理不得误删。
 - `src/Starward/Features/Widget/` 与 `GenshinHDRLuminanceSettingDialog.xaml(.cs)` 中依赖 Windows 桌面组件/Win2D 的代码（共享便笺数据代码有消费者时保留）。
 - 更新/Setup 阶段 1 已确认无 Linux 产品用途的实现文件。
-- `src/Starward/Starward.Linux.csproj` 中被移除功能的依赖和资源项。
+- `src/Starward/Starward.csproj` 中被移除功能的依赖和资源项。
 
 ### 扫描策略
 

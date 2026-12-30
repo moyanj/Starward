@@ -496,7 +496,6 @@ internal partial class GameLauncherService
             sb.Append(AppConfig.GetStartArgument(gameId)?.Trim());
             await AppendDX12Async(sb, gameId, token);
             await AppendLoginAuthTicketAsync(sb, gameId, token);
-            SetGenshinEnableHDR(gameId);
             string arg = sb.ToString();
 
             if (!thirdPartyTool && AppConfig.StartGameWithCMD)
@@ -600,15 +599,6 @@ internal partial class GameLauncherService
             }
         }
         catch { }
-    }
-
-
-    private void SetGenshinEnableHDR(GameId gameId)
-    {
-        if (gameId.GameBiz.Game is GameBiz.hk4e)
-        {
-            GameSettingService.SetGenshinEnableHDR(gameId.GameBiz, AppConfig.EnableGenshinHDR);
-        }
     }
 
 
