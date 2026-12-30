@@ -50,7 +50,7 @@
 
 Linux 自动更新不属于产品支持范围。删除的是 Linux 应用里的自动更新入口/下载/安装实现，不是所有名为 `Update` 的业务数据，也不顺手删除日志上传或版本元数据共用类型。
 
-- 项目纳入与资源：`src/Starward/Starward.Linux.csproj` 中 `Features/Update/UpdateWindow.xaml(.cs)`、`UpdateService.cs`、`SetupService.cs` 相关条目；确认 `UpdateWindow.xaml` 从设置/导航/启动流程移除后再删。
+- 项目纳入与资源：`src/Starward/Starward.csproj` 不再纳入 `Features/Update/UpdateWindow.xaml(.cs)`、`UpdateService.cs`、`SetupService.cs`；`LogUploadService` 与日志上传模型仍纳入。
 - 页面和入口：`src/Starward/Features/Update/UpdateWindow.xaml`、`UpdateWindow.xaml.cs`、`UpdateService.cs`、`SetupService.cs`；检查 `App.xaml.cs`、`AppConfig.ServiceProvider.cs`、`MainView.xaml(.cs)`、`Setting` 页面和更新消息/命令对它们的引用。
 - 启动器及模型：搜索 `src/Starward/Features/Update/` 内其余文件的引用；只删除专用于 Setup 更新的差分下载/安装链。`src/Starward.Setup.Core/`、`Starward.Setup.Core.csproj` 以及 `AppConfig.Setting.cs` 的 `InstallType` 等共享类型先做依赖审计，不能仅因名称含 Setup 就整库删除。
 - 测试：确认没有 Linux 测试依赖 updater；若有，删除 updater 专属测试/fixture，不删共享数据库和配置回归。
@@ -59,10 +59,10 @@ Linux 自动更新不属于产品支持范围。删除的是 Linux 应用里的�
 
 ### 1B. Starward 手柄增强
 
-- 项目条目：`src/Starward/Starward.Linux.csproj` 中 Gamepad 设置页 Linux 类型与 XAML 条目。
+- 项目条目：`src/Starward/Starward.csproj` 不编译 Gamepad 设置 code-behind 或 XAML。
 - 设置实现/页面：`src/Starward/Features/Setting/GamepadControlSetting.cs`、`GamepadControlSetting.xaml`，以及 `src/Starward/Features/Setting/GamepadControlSetting.xaml.cs`（确认其目前被 Remove/不纳入后再决定删除）。
-- 导航/设置字段：搜索并处理 `src/Starward/Features/ViewHost/MainView.xaml(.cs)`、`src/Starward/Features/Setting/`、`src/Starward/AppConfig.Setting.cs` 中该页导航、配置字段和消息引用。旧配置字段若仍需要兼容数据库读入，先保留字段并停止显示/写入；不能静默重置用户数据。
-- Windows 专属输入实现：检查 `src/Starward/Features/GamepadControl/` 下 `GamepadController.cs`、`SimulateInputTipsWindow.xaml(.cs)` 等是否有 Linux 项目引用；未纳入且无共享业务消费者时从 Linux 分支删除。
+- 导航/设置字段：`SettingPage.xaml(.cs)` 已移除该页导航入口；`AppConfig.Setting.cs` 中旧配置字段暂时保留以兼容用户数据，不再从 Linux UI 读写。
+- Windows 专属输入实现：`src/Starward/Features/GamepadControl/` 下 `GamepadController.cs`、`SimulateInputTipsWindow.xaml(.cs)` 未纳入 Linux 项目且无 Linux 调用方；物理删除另行确认。
 - 项目依赖：清理仅供 GameInput/手柄 Windows API 使用的包或服务注册；先用引用搜索证明无其他消费者。
 
 **完成条件：** 设置和导航不再展示不可用的 Starward 手柄增强；游戏本身通过 Wine/Proton/Steam Input 使用手柄的能力不被干扰。

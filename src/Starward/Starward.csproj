@@ -162,6 +162,7 @@
     <Compile Include="Features/GameRecord/BBSWebBridgeWindow.xaml.cs" />
     <Compile Include="Features/SelfQuery/SelfQueryPage.xaml.cs" />
     <Compile Include="Features/Setting/*.xaml.cs" />
+    <Compile Remove="Features/Setting/GamepadControlSetting.xaml.cs" />
     <Compile Include="Features/Passport/PassportUserInfoModel.cs" />
     <Compile Include="Features/Passport/HypThirdPartyLoginMessage.cs" />
     <Compile Include="Features/Passport/HypLoginWindow.xaml.cs" />
@@ -206,11 +207,9 @@
     <Compile Include="Controls/ColorfulTextBlock.xaml.cs" />
     <Compile Remove="Features/Screenshot/ScreenCaptureInfoWindow.xaml.cs" />
     <Compile Remove="Features/Setting/ScreenshotSetting.xaml.cs" />
-    <Compile Remove="Features/Setting/GamepadControlSetting.xaml.cs" />
     <Compile Remove="Features/Setting/HotkeySetting.xaml.cs" />
     <Compile Remove="Features/Setting/HotkeyInput.xaml.cs" />
     <Compile Include="Features/Setting/ScreenshotSetting.cs" />
-    <Compile Include="Features/Setting/GamepadControlSetting.cs" />
     <Compile Include="Features/Setting/HotkeySetting.cs" />
     <Compile Include="Features/Background/BackgroundFileItem.cs" />
     <Compile Include="Converters/EnumToIntConverter.cs" />
@@ -272,6 +271,7 @@
     <Compile Include="Helpers/LinuxFileDialogCommand.cs" />
     <Page Include="Features/SelfQuery/SelfQueryPage.xaml" />
     <Page Include="Features/Setting/*.xaml" />
+    <Page Remove="Features/Setting/GamepadControlSetting.xaml" />
     <Page Remove="Features/Setting/HotkeyInput.xaml" />
     <Page Include="Features/Passport/HypLoginWindow.xaml" />
     <Page Include="Features/Background/BackgroundViewWindow.xaml" />

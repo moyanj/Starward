@@ -76,12 +76,6 @@
                         <FontIcon Glyph="&#xEDA7;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <!--  手柄增强  -->
-                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_ControllerEnhancement, Mode=OneTime}" Tag="GamepadControlSetting">
-                    <NavigationViewItem.Icon>
-                        <FontIcon FontFamily="{ThemeResource XboxFluent2}" Glyph="&#xE9CD;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
                 <!--  高级  -->
                 <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_Advanced, Mode=OneTime}" Tag="AdvancedSetting">
                     <NavigationViewItem.Icon>

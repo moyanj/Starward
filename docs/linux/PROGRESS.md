@@ -692,3 +692,9 @@ Linux `CachedImage` 现在对 `file:` URI 通过 `FileStream` + `BitmapImage.Set
 验证：`dotnet build src/Starward/Starward.csproj -c Release --no-restore -p:Optimize=false` 通过（0 错误；Uno/旧代码产生 194 条警告）；`dotnet run --project tests/Starward.Settings.Tests/Starward.Settings.Tests.csproj -c Release --no-restore` 通过，覆盖 SQLite 设置往返、Linux 设备指纹请求和游戏进程生命周期。NuGet vulnerability feed 当前不可达，恢复时关闭 NuGetAudit 后使用缓存包完成。该验证没有替代真实游戏 Wine/Proton 启动验收；该产品功能仍未完成。
 
 原位收敛后的复验：Linux 主项目 Release build 通过（因 Uno DevServer 限制使用 `-p:Optimize=false`，0 errors）；设置/设备指纹测试、GameInstall Linux 测试、ImageConversion 测试通过。更新 host smoke 到现有 `Starward.csproj` 和系统 SDK 后，Xvfb 下验证真实主页窗口/提供方切换/无游戏返回、同数据根二次启动转发、原数据重启复用及非空外来根拒绝，全部通过。`src/Starward.Linux/`、独立 Platform helper 和 Runtime 文件均不再存在；Linux 项目文件保持 `src/Starward/Starward.csproj`，测试仅链接现存源路径。
+
+## 2026-12-30 · 关闭 Linux 不支持的应用更新与手柄入口
+
+应用自更新批次已提交 `b3425d2`：MainView 自动更新检查、About 页预览/手动检查入口、ReleaseClient/SetupService/UpdateService DI 与 updater 项目编译项退出 Linux 产品路径。保留 `LogUploadService`、游戏 `GenshinHotUpdateService`、游戏安装/补丁数据和用户设置兼容字段。Release build 通过（0 errors，2 warnings）。updater 原始源文件未物理删除，待用户确认。
+
+后续手柄批次从 `SettingPage.xaml` 删除 Controller Enhancement 导航，从 `SettingPage.xaml.cs` 删除对应反射导航，从 `Starward.csproj` 排除其 code-behind 与页面 XAML；既有 `AppConfig.Setting.cs` 手柄字段留存而不再显示/写入。设置页构建通过（0 errors）。`GamepadController`/提示窗口不纳入 Linux 项目且无 Linux 引用，未物理删除。
