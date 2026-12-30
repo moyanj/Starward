@@ -56,6 +56,7 @@ public sealed partial class FindGamesDialog : ContentDialogBase
                 string[] steamRoots =
                 [
                     Path.Combine(home, ".local", "share", "Steam"),
+                    Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
                     Path.Combine(home, ".steam", "steam"),
                     Path.Combine(home, ".steam", "root"),
                 ];
@@ -164,17 +165,28 @@ public sealed partial class FindGamesDialog : ContentDialogBase
         foreach (string line in File.ReadLines(libraryFoldersPath))
         {
             string entry = line.Trim();
-            if (!entry.StartsWith("\"path\"", StringComparison.Ordinal))
+            if (!entry.StartsWith('"'))
             {
                 continue;
             }
 
             int keyEnd = entry.IndexOf('"', 1);
+            if (keyEnd <= 1)
+            {
+                continue;
+            }
             int valueStart = entry.IndexOf('"', keyEnd + 1);
             int valueEnd = entry.IndexOf('"', valueStart + 1);
-            if (valueStart >= 0 && valueEnd > valueStart + 1)
+            if (valueStart < 0 || valueEnd <= valueStart + 1)
             {
-                roots.Add(entry[(valueStart + 1)..valueEnd]);
+                continue;
+            }
+
+            string key = entry[1..keyEnd];
+            string value = entry[(valueStart + 1)..valueEnd];
+            if (key == "path" || (int.TryParse(key, out _) && Path.IsPathRooted(value)))
+            {
+                roots.Add(value);
             }
         }
         return roots;
@@ -204,7 +216,11 @@ public sealed partial class FindGamesDialog : ContentDialogBase
         try
         {
             DriveInfo[] drives = DriveInfo.GetDrives();
-            IEnumerable<string> folders = drives.Where(x => x.DriveType is DriveType.Fixed && !DriveHelper.IsDeviceRemovableOrOnUSB(x.RootDirectory.FullName)).Select(x => x.RootDirectory.FullName);
+            IEnumerable<string> folders = drives
+                .Where(x => x.DriveType is DriveType.Fixed && !DriveHelper.IsDeviceRemovableOrOnUSB(x.RootDirectory.FullName))
+                .Where(x => !OperatingSystem.IsLinux() ||
+                    !string.Equals(x.RootDirectory.FullName, Path.GetPathRoot(x.RootDirectory.FullName), StringComparison.Ordinal))
+                .Select(x => x.RootDirectory.FullName);
             await FindByFolderAsync(folders, UnloadCancellationToken);
         }
         catch { }

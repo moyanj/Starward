@@ -27,6 +27,11 @@ public class GameAccountService
 
     public GameAccount? GetGameAccountFromRegistry(GameBiz biz)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
         string key = biz.GetGameRegistryKey();
         string keyName = biz.Server switch
         {
@@ -136,6 +141,11 @@ public class GameAccountService
 
     public void ChangeGameAccount(GameAccount account)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            throw new PlatformNotSupportedException("Game account registry access is not supported on Linux yet.");
+        }
+
         string key = account.GameBiz.GetGameRegistryKey();
         string keyName = account.GameBiz.Server switch
         {

@@ -25,8 +25,6 @@ using System.Threading;
 using System.Threading.Tasks;
 #if WINDOWS
 using Vanara.PInvoke;
-#else
-using System.Diagnostics;
 #endif
 using Windows.Storage;
 using Windows.System;
@@ -962,7 +960,7 @@ public sealed partial class GachaLogPage : PageBase
                     option.ItemsToSelect.Add(folder);
                     await Launcher.LaunchFolderAsync(await folder.GetParentAsync(), option);
 #else
-                    OpenWithXdgOpen(Path.GetDirectoryName(webCachesPath) ?? webCachesPath);
+                    await FileDialogHelper.OpenPathAsync(Path.GetDirectoryName(webCachesPath) ?? webCachesPath);
 #endif
                 }
             }
@@ -1034,7 +1032,7 @@ public sealed partial class GachaLogPage : PageBase
                 options.ItemsToSelect.Add(storageFile);
                 await Launcher.LaunchFolderAsync(await storageFile.GetParentAsync(), options);
 #else
-                OpenWithXdgOpen(Path.GetDirectoryName(file) ?? file);
+                await FileDialogHelper.OpenPathAsync(Path.GetDirectoryName(file) ?? file);
 #endif
             }
         }
@@ -1044,18 +1042,6 @@ public sealed partial class GachaLogPage : PageBase
             InAppToast.MainWindow?.Error(ex);
         }
     }
-
-
-#if !WINDOWS
-    private static void OpenWithXdgOpen(string path)
-    {
-        var startInfo = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
-        startInfo.ArgumentList.Add(path);
-        _ = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start xdg-open.");
-    }
-#endif
-
-
 
 
     /// <summary>

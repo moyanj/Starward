@@ -20,6 +20,8 @@
     <Compile Include="../../src/Starward/Features/Overlay/RunningGameService.cs" Link="Overlay/RunningGameService.cs" />
     <Compile Include="../../src/Starward/Features/GameSetting/GameSettingService.cs" Link="GameSetting/GameSettingService.cs" />
     <Compile Include="../../src/Starward/Features/GameSetting/GraphicsSettings_PCResolution_h431323223.cs" Link="GameSetting/GraphicsSettings_PCResolution_h431323223.cs" />
+    <Compile Include="../../src/Starward/Features/GameAccount/GameAccount.cs" Link="GameAccount/GameAccount.cs" />
+    <Compile Include="../../src/Starward/Features/GameAccount/GameAccountService.cs" Link="GameAccount/GameAccountService.cs" />
     <Compile Include="../../src/Starward/AppConfig.Common.cs" Link="AppConfig.Common.cs" />
     <Compile Include="../../src/Starward/AppConfig.Configuration.cs" Link="AppConfig.Configuration.cs" />
     <Compile Include="../../src/Starward/AppConfig.Setting.cs" Link="AppConfig.Setting.cs" />

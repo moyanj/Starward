@@ -20,8 +20,6 @@ using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 #if WINDOWS
 using Windows.System;
-#else
-using System.Diagnostics;
 #endif
 
 
@@ -584,7 +582,7 @@ public sealed partial class ScreenshotPage : PageBase
                     options.ItemsToSelect.Add(file);
                     await Launcher.LaunchFolderAsync(await file.GetParentAsync(), options);
 #else
-                    OpenWithXdgOpen(Path.GetDirectoryName(item.FilePath) ?? item.FilePath);
+                    await FileDialogHelper.OpenPathAsync(Path.GetDirectoryName(item.FilePath) ?? item.FilePath);
 #endif
                 }
                 else
@@ -612,7 +610,7 @@ public sealed partial class ScreenshotPage : PageBase
                     var file = await StorageFile.GetFileFromPathAsync(item.FilePath);
                     await Launcher.LaunchFileAsync(file);
 #else
-                    OpenWithXdgOpen(item.FilePath);
+                    await FileDialogHelper.OpenPathAsync(item.FilePath);
 #endif
                 }
                 else
@@ -643,7 +641,7 @@ public sealed partial class ScreenshotPage : PageBase
 #else
                     // Linux desktop portals do not expose a portable application-picker API;
                     // xdg-open delegates to the user's configured MIME handler.
-                    OpenWithXdgOpen(item.FilePath);
+                    await FileDialogHelper.OpenPathAsync(item.FilePath);
 #endif
                 }
                 else
@@ -657,16 +655,6 @@ public sealed partial class ScreenshotPage : PageBase
             _logger.LogError(ex, "Failed to open file with application picker");
         }
     }
-
-
-#if !WINDOWS
-    private static void OpenWithXdgOpen(string path)
-    {
-        var startInfo = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
-        startInfo.ArgumentList.Add(path);
-        _ = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start xdg-open.");
-    }
-#endif
 
 
     private async void MenuFlyoutItem_Delete_Click(object sender, RoutedEventArgs e)

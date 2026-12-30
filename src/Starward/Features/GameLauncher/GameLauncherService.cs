@@ -468,7 +468,10 @@ internal partial class GameLauncherService
                 if (File.Exists(exe))
                 {
                     thirdPartyTool = true;
-                    verb = Path.GetExtension(exe) is ".exe" or ".bat" ? "runas" : "";
+                    if (OperatingSystem.IsWindows())
+                    {
+                        verb = Path.GetExtension(exe) is ".exe" or ".bat" ? "runas" : "";
+                    }
                 }
                 else
                 {
@@ -482,7 +485,10 @@ internal partial class GameLauncherService
                 var folder = GetGameInstallPath(gameId);
                 var name = await GetGameExeNameAsync(gameId, cancellation);
                 exe = Path.Join(folder, name);
-                verb = "runas";
+                if (OperatingSystem.IsWindows())
+                {
+                    verb = "runas";
+                }
                 if (!File.Exists(exe))
                 {
                     _logger.LogWarning("Game exe not found: {path}", exe);
@@ -497,7 +503,8 @@ internal partial class GameLauncherService
             await AppendLoginAuthTicketAsync(sb, gameId, token);
             string arg = sb.ToString();
 
-            if (!thirdPartyTool && AppConfig.StartGameWithCMD)
+            bool startGameWithCommandPrompt = OperatingSystem.IsWindows() && !thirdPartyTool && AppConfig.StartGameWithCMD;
+            if (startGameWithCommandPrompt)
             {
                 arg = $"""/c start "" /d "{Path.GetDirectoryName(exe)}" "{exe}" {arg}""";
                 exe = "cmd.exe";
@@ -513,7 +520,7 @@ internal partial class GameLauncherService
             Process? process = Process.Start(info);
             if (process != null)
             {
-                if (thirdPartyTool || AppConfig.StartGameWithCMD)
+                if (thirdPartyTool || startGameWithCommandPrompt)
                 {
                     return await _playTimeRecorderService.StartProcessToLogAsync(gameId);
                 }
