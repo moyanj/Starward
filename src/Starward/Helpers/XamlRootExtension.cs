@@ -33,8 +33,4 @@ internal static class XamlRootExtension
             ?? throw new InvalidOperationException("The XamlRoot is not attached to the active Starward Linux window.");
     }
 
-    public static nint GetWindowHandle(this XamlRoot xamlRoot)
-    {
-        throw new PlatformNotSupportedException("Linux windows do not expose a Win32 HWND.");
-    }
 }

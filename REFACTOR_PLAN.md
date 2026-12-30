@@ -32,7 +32,7 @@
 - `src/Starward/Starward.csproj`：记录当前所有显式 `Compile`、`Page`、`Remove`、PackageReference、ProjectReference 和自定义 Target。
 - `Starward.slnx`：确认 Linux 主项目、测试项目和仍被引用的库项目；保留工作区当前改动。
 - `src/Starward/Program.cs`、`src/Starward/App.xaml`、`src/Starward/App.xaml.cs`：记录启动到主窗口的实际调用链。
-- `src/Starward/AppConfig.cs`、`src/Starward/AppConfig.Setting.cs`、`src/Starward/AppConfig.ServiceProvider.cs`：盘点配置字段和服务注册引用。
+- `src/Starward/AppConfig.Common.cs`、`src/Starward/AppConfig.Configuration.cs`、`src/Starward/AppConfig.Setting.cs`、`src/Starward/AppConfig.ServiceProvider.cs`：盘点配置字段和服务注册引用。
 - `tests/Starward.Platform.Tests/Program.cs`、`tests/Starward.Settings.Tests/Program.cs`、`tests/Starward.Runtime.Tests/Program.cs`、`tests/Starward.GameInstall.Linux.Tests/Program.cs`、`tests/Starward.ImageConversion.Tests/Program.cs`：记录当前回归入口。
 - `tools/linux/starward-linux-host-smoke.sh` 及现有 Linux 探针：记录启动、单实例、数据根、页面和媒体验证入口。
 
@@ -79,12 +79,12 @@ Linux 自动更新不属于产品支持范围。删除的是 Linux 应用里的�
 
 ### 1D. Win32 HWND 专有能力
 
-- 边界入口：`src/Starward/Helpers/XamlRootExtension.cs` 的 `GetWindowHandle()` 以及所有调用点逐项审计。
+- 边界入口：`src/Starward/Helpers/XamlRootExtension.cs` 的 `GetWindowHandle()` 已移除；仅剩引用位于 `.csproj` 明确排除的 Windows code-behind 文件，不属于 Linux 编译路径。
 - 相关调用方重点：`src/Starward/Features/Setting/HotkeySetting.xaml(.cs)`、`ScreenshotSetting.xaml(.cs)`、`src/Starward/Features/Setting/HotkeyManager.cs`、`src/Starward/Features/Screenshot/ScreenCaptureContext.cs`、`ScreenCaptureService.cs`、`ScreenCaptureHelper.cs`、`ScreenCaptureInfoWindow.xaml(.cs)`、`ImageViewWindow.xaml(.cs)`、`ImageViewWindow2.xaml.cs`。
 - 只移除依赖 HWND 的 Linux 不支持功能（如 Windows 全局热键、窗口捕获/原生窗口操作）；保留已改用 Linux desktop capture 的全屏截图、图片查看/编辑、截图文件管理。
 - Windows 专属辅助文件 `src/Starward/Features/RPC/NamedPipesConnectionFactory.cs`、`src/Starward/Features/Setting/HotkeyManager.cs` 等只有在引用闭包确认无 Linux 共享用途后才删除。
 
-**完成条件：** Linux 产品无 HWND 获取入口和依赖它的死调用；不影响 Uno/Linux 主窗口、截图文件浏览及 Linux 桌面截图。
+**完成条件：** Linux 产品无 HWND 获取入口和依赖它的编译调用；不影响 Uno/Linux 主窗口、截图文件浏览及 Linux 桌面截图。`GetWindowHandle()` 已删除，两个残留文本调用仅存在于 Linux 项目排除的 Windows code-behind 中。
 
 ## 阶段 2：收敛成 Linux-only 平台底座
 
@@ -127,7 +127,7 @@ Linux 自动更新不属于产品支持范围。删除的是 Linux 应用里的�
 - `src/Starward/Features/Screenshot/ScreenshotPage.xaml(.cs)`、`ScreenshotFolderManageDialog.xaml(.cs)`、`ScreenshotItem.cs`、`ScreenshotHelper.cs`、`LinuxDesktopCapture.cs`、`ImageViewWindow2.cs`、`ImageViewWindow2.xaml`、`ImageBatchConvertWindow.xaml(.cs)`：保留 Linux capture、文件管理、查看、转换；移除仅 Windows 的捕获窗口和 Win2D 实现。逐项明确全屏截图与窗口截图边界。
 - `src/Starward/Controls/CachedImage.cs`、`ScreenshotItemsPanel.cs`、`WrapLayout.cs`、`src/Starward/Features/Codec/ImageLoader.cs`、`ImageBatchConverter.cs`、`LinuxImageDocument.cs`：保留当前 Linux 已用缓存/解码/布局路径，去掉 Windows-only codec 分支；不重写页面调用方。
 - `src/Starward/Features/Background/AppBackground.cs`、`AppBackground.xaml`、`BackgroundService.cs`、`BackgroundViewPage.xaml(.cs)`、`BackgroundViewWindow.xaml(.cs)`、`BackgroundSwitcher.xaml(.cs)`、`BackgroundFileItem.cs`：先整合用户当前的 MediaPlayerElement/Uno patch 工作，再决定 Linux 视频后端的最终实现；共享图片背景、下载、切换逻辑保持。已明确不支持 HDR/Win2D 的图形组件不进入背景模块。
-- `src/Starward/Features/Passport/LinuxDeviceFpService.cs`、`PassportService.cs`、`HypLoginWindow.xaml(.cs)`：保留 Linux 指纹和共用 Passport API/登录 UI；删除未纳入项目的 Windows 指纹采集实现及 DI 引用。
+- `src/Starward/Features/Passport/WindowsDeviceFpService.cs`、`PassportService.cs`、`HypLoginWindow.xaml(.cs)`：在上游既有服务文件原位实现 Linux 指纹并保留共用 Passport API/登录 UI；不要新增平行 `LinuxDeviceFpService.cs`。
 - `src/Starward/Features/UrlProtocol/UrlProtocolService.cs`、`src/Starward/Helpers/ClipboardHelper.cs`、`InAppToast.cs`、`PointerCursor.cs`：逐个清理 Windows-only native fallback；保留 Uno/Linux 可用的外链、剪贴板、toast、cursor 路径。不可用的系统托盘/全局热键不伪造能力。
 
 ### 记录和通用业务
