@@ -94,6 +94,7 @@ Linux 自动更新不属于产品支持范围。删除的是 Linux 应用里的�
 
 - `src/Starward/Program.cs`：保留 Linux Uno/X11 宿主和 RPC 子进程参数解析；清理 Windows 启动/Apartment/平台 fallback。X11/XWayland 现状保持，Wayland 是否切换作为独立验收，不混入清理。
 - `src/Starward/App.xaml`、`src/Starward/App.xaml.cs`：保留当前已验证的启动、SQLite、单实例、MainWindow 和异常日志流程；删掉 updater/Windows 资源分支及不再使用的启动代码。
+- `App.xaml.cs` 启动只通过 `AppConfig.UserDataFolder` 设置 SQLite 与游戏文件数据库根目录；移除重复的显式 `SetDatabase` 调用，数据库路径的现有初始化语义不变。
 - `src/Starward/AppConfig.Common.cs`、`src/Starward/AppConfig.Configuration.cs`、`src/Starward/AppConfig.Setting.cs`：在上游已有 partial 文件内收敛为 Linux 唯一配置实现，删除 Windows 注册表、安装位置和 HWND 相关 dead path；保留设置 schema 与用户数据兼容，不新增平行 AppConfig 文件。
 - `src/Starward/AppConfig.ServiceProvider.cs`：移除 Windows-only 服务注册，按 Linux 唯一实现重排 DI；游戏 HTTP、数据库、安装和记录服务保持注入。
 - `src/Starward/Starward.csproj`：在上游项目文件原位移除 Windows-only PackageReference/编译项；保留 Uno/WinUI 跨平台 API 所需依赖。当前用户加入的 `MediaPlayerElement` feature 与 `PatchUnoX11MediaPlayer` 目标必须单独验证并保留有效行为。
