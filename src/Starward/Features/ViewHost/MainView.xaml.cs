@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
-using NuGet.Versioning;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
 using Starward.Features.Gacha;
@@ -69,7 +68,6 @@ public sealed partial class MainView : UserControl
         this.Loaded += MainView_Loaded;
         WeakReferenceMessenger.Default.Register<MainViewNavigateMessage>(this, OnMainViewNavigateMessageReceived);
         WeakReferenceMessenger.Default.Register<BH3GlobalGameServerChangedMessage>(this, OnBH3GlobalGameServerChanged);
-        WeakReferenceMessenger.Default.Register<MainWindowStateChangedMessage>(this, (_, _) => _ = CheckUpdateOrShowRecentUpdateContentAsync());
         WeakReferenceMessenger.Default.Register<EnabledLauncherConfigChangedMessage>(this, OnEnabledLauncherConfigChanged);
         GameId? gameId = GameSwitcher.CurrentGameIcon?.GameId;
         if (gameId?.GameBiz == GameBiz.bh3_global)
@@ -96,7 +94,6 @@ public sealed partial class MainView : UserControl
     private async void MainView_Loaded(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
         CheckSystemProxy();
-        _ = CheckUpdateOrShowRecentUpdateContentAsync();
         LogUploadService.Start();
     }
 
@@ -352,79 +349,6 @@ public sealed partial class MainView : UserControl
     }
 
 
-
-
-    #endregion
-
-
-
-    #region Update
-
-
-    private DateTimeOffset _lastCheckUpdateTime;
-
-    private DateTimeOffset _lastShowUpdateTime;
-
-    private SemaphoreSlim _updateLock = new(1, 1);
-
-
-    private async Task CheckUpdateOrShowRecentUpdateContentAsync()
-    {
-#if DEBUG || DONOT_CHECK_UPDATE
-        return;
-#endif
-#pragma warning disable CS0162 // 检测到无法访问的代码
-        if (!await _updateLock.WaitAsync(0))
-        {
-            return;
-        }
-        await Task.Delay(1000);
-#pragma warning restore CS0162 // 检测到无法访问的代码
-        try
-        {
-            if (_lastCheckUpdateTime == default && NuGetVersion.TryParse(AppConfig.AppVersion, out var appVersion))
-            {
-                _ = NuGetVersion.TryParse(AppConfig.LastAppVersion, out var lastVersion);
-                if (appVersion != lastVersion)
-                {
-                    if (AppConfig.ShowUpdateContentAfterUpdateRestart && !OperatingSystem.IsLinux())
-                    {
-                        new UpdateWindow().Activate();
-                    }
-                    else
-                    {
-                        if (AppConfig.ShowUpdateContentAfterUpdateRestart && OperatingSystem.IsLinux())
-                        {
-                            // The recent-update window depends on WebView2 APIs that Uno/Linux does not implement.
-                            _logger.LogInformation("Skipping the post-update WebView content window on Linux.");
-                        }
-                        AppConfig.LastAppVersion = AppConfig.AppVersion;
-                    }
-                    _lastCheckUpdateTime = DateTimeOffset.Now - TimeSpan.FromMinutes(55);
-                    return;
-                }
-            }
-            DateTimeOffset now = DateTimeOffset.Now;
-            if (now - _lastCheckUpdateTime > TimeSpan.FromHours(1))
-            {
-                var release = await AppConfig.GetService<UpdateService>().CheckUpdateAsync(false);
-                _lastCheckUpdateTime = now;
-                if (release != null && now - _lastShowUpdateTime > TimeSpan.FromHours(6) && now.Date != _lastShowUpdateTime.Date)
-                {
-                    new UpdateWindow { NewVersion = release }.Activate();
-                    _lastShowUpdateTime = now;
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Check update");
-        }
-        finally
-        {
-            _updateLock.Release();
-        }
-    }
 
 
     #endregion

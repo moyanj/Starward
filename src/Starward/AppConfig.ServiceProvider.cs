@@ -105,9 +105,6 @@ public static partial class AppConfig
              services.AddSingleton<HyperionPlanetClient>();
              services.AddSingleton<HoyolabPlanetClient>();
              services.AddSingleton<BackgroundService>();
-            services.AddHttpClient<ReleaseClient>();
-            services.AddSingleton<SetupService>();
-            services.AddTransient<UpdateService>();
              services.AddHttpClient<LogUploadClient>();
              services.AddSingleton<GenshinDispatchClient>();
              services.AddSingleton<GenshinHotUpdateService>();

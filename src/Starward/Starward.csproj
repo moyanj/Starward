@@ -26,7 +26,6 @@
     <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.2.251219" />
     <PackageReference Include="CommunityToolkit.WinUI.Behaviors" Version="8.2.251219" />
     <PackageReference Include="MiniExcel" Version="2.0.1" />
-    <PackageReference Include="NuGet.Versioning" Version="8.0.1" />
     <PackageReference Include="Starward.Assets" Version="0.7.2" />
     <PackageReference Include="Starward.SharpSevenZip" Version="2.0.130" />
     <PackageReference Include="System.IO.Hashing" Version="11.0.1" />
@@ -150,8 +149,6 @@
     <Compile Include="Features/SelfQuery/SelfQueryService.cs" />
     <Compile Include="Features/GameSetting/GameSettingService.cs" />
     <Compile Include="Features/GameSetting/GraphicsSettings_PCResolution_h431323223.cs" />
-    <Compile Include="Features/Update/UpdateService.cs" />
-    <Compile Include="Features/Update/UpdateState.cs" />
     <Compile Include="Features/RPC/RpcRunner.cs" />
     <Compile Include="Features/RPC/RpcService.cs" />
     <Compile Include="Features/Gacha/UIGF/*.cs" />
@@ -179,8 +176,6 @@
     <Compile Include="Features/GameSelector/LauncherConfigSettingDialog.xaml.cs" />
     <Compile Include="Features/GameLauncher/GameLauncherSettingDialog.xaml.cs" />
     <Compile Include="Features/GameLauncher/GameNoticeWindow.xaml.cs" />
-    <Compile Include="Features/Update/UpdateWindow.xaml.cs" />
-    <Compile Include="Features/Update/FileSliceStream.cs" />
     <Compile Include="Features/Gacha/GachaLogUrl.cs" />
     <Compile Include="Features/Gacha/UpdateGachaLogMessage.cs" />
     <Compile Include="Features/Gacha/GenshinGachaService.cs" />
@@ -205,7 +200,6 @@
     <Compile Include="Features/GameRecord/StarRail/SimulatedUniverseWorldIconConverter.cs" />
     <Compile Include="Features/GameRecord/ZZZ/ZZZRarityToIconConverter.cs" />
     <Compile Include="Features/Gacha/ZZZGachaToolbox/*.cs" />
-    <Compile Include="Features/Update/SetupService.cs" />
     <Compile Include="Features/GameInstall/PreMerge/*.cs" />
     <Compile Include="Features/UrlProtocol/UrlProtocolService.cs" />
     <Compile Include="Controls/ColorRectChart.xaml.cs" />
@@ -287,7 +281,6 @@
     <Page Include="Features/GameSelector/LauncherConfigSettingDialog.xaml" />
     <Page Include="Features/GameLauncher/GameLauncherSettingDialog.xaml" />
     <Page Include="Features/GameLauncher/GameNoticeWindow.xaml" />
-    <Page Include="Features/Update/UpdateWindow.xaml" />
     <Page Include="Features/Gacha/DeleteGachaLogDialog.xaml" />
     <Page Include="Features/PlayTime/PlayTimeStatsDialog.xaml" />
     <Page Include="Features/Background/BackgroundViewPage.xaml" />
