@@ -69,6 +69,7 @@ public static partial class AppConfig
             services.AddSingleton<PassportClient>();
             services.AddSingleton<PassportService>();
             services.AddSingleton<HoYoPlayClient>();
+            services.AddSingleton<HoYoPlayBetaClient>();
             services.AddSingleton<HoYoPlayService>();
             services.AddSingleton<GameNoticeClient>();
              services.AddSingleton<GameNoticeService>();
