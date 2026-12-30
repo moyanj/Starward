@@ -31,17 +31,14 @@ internal static class RpcService
 
             string path = Path.Combine(Path.GetTempPath(), $"starward-{GetUserId()}");
             Directory.CreateDirectory(path);
-            if (!OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            }
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             return path;
         }
     }
 
     private static string SocketPath => Path.Combine(RuntimeDirectory, $"starward-rpc-{GetUserId()}-{AppConfig.AppVersion}.sock");
 
-    private static uint GetUserId() => OperatingSystem.IsLinux() ? getuid() : (uint)Environment.UserName.GetHashCode(StringComparison.Ordinal);
+    private static uint GetUserId() => getuid();
 
     public static bool CheckRpcServerRunning()
     {
