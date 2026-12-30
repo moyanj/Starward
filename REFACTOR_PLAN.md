@@ -99,7 +99,7 @@ Linux 自动更新不属于产品支持范围。删除的是 Linux 应用里的�
 - `RpcService.cs` 的 Linux Unix-socket runtime fallback 直接用 libc `getuid` 并设置用户私有目录权限；移除 Linux 主项目中永远不可达的 Windows/非 Linux fallback。
 - `GameSettingPage.xaml.cs` 的分辨率候选列表直接使用 Linux Uno `XamlRoot` 尺寸和既有 1920×1080 初始布局回退；移除仅供 Windows `DisplayArea.GetFromWindowId` 的条件分支。
 - Linux DI 注册逐项对照上游 `AppConfig.ServiceProvider.cs` 与当前项目实际纳入的页面；恢复 `LauncherConfigSettingDialog` 仍依赖的 `HoYoPlayBetaClient` 注册。未纳入 Linux 项目的账号切换 UI/Registry 服务继续保留上游源码，不接入 Linux DI。
-- `AppConfig.Configuration.cs` 的 XDG cache/config base directory 仅接受非空绝对环境变量；为空、未设置或相对值时回退到用户 home 下标准目录，并由 Settings 测试覆盖空变量情形。
+- `AppConfig.Configuration.cs` 的 XDG data/cache/config base directory 仅接受非空绝对环境变量；为空、未设置或相对值时回退到用户 home 下标准目录，并由 Settings 测试覆盖空/相对变量情形。
 - `src/Starward/AppConfig.Common.cs`、`src/Starward/AppConfig.Configuration.cs`、`src/Starward/AppConfig.Setting.cs`：在上游已有 partial 文件内收敛为 Linux 唯一配置实现，删除 Windows 注册表、安装位置和 HWND 相关 dead path；保留设置 schema 与用户数据兼容，不新增平行 AppConfig 文件。
 - `src/Starward/AppConfig.ServiceProvider.cs`：移除 Windows-only 服务注册，按 Linux 唯一实现重排 DI；游戏 HTTP、数据库、安装和记录服务保持注入。
 - `src/Starward/Starward.csproj`：在上游项目文件原位移除 Windows-only PackageReference/编译项；保留 Uno/WinUI 跨平台 API 所需依赖。当前用户加入的 `MediaPlayerElement` feature 与 `PatchUnoX11MediaPlayer` 目标必须单独验证并保留有效行为。

@@ -12,10 +12,12 @@ using System.Globalization;
 
 string? previousXdgCacheHome = Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
 string? previousXdgConfigHome = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+string? previousXdgDataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
 if (OperatingSystem.IsLinux())
 {
     Environment.SetEnvironmentVariable("XDG_CACHE_HOME", "");
     Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", "");
+    Environment.SetEnvironmentVariable("XDG_DATA_HOME", "relative-starward-xdg-data");
 }
 
 string root = Path.Combine(Path.GetTempPath(), "starward-settings-test-" + Guid.NewGuid().ToString("N"));
@@ -27,8 +29,10 @@ try
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         string expectedCache = Path.GetFullPath(Path.Combine(home, ".cache", "starward"));
         string expectedConfig = Path.GetFullPath(Path.Combine(home, ".config", "starward", "config.ini"));
-        if (AppConfig.CacheFolder != expectedCache || AppConfig.ConfigPath != expectedConfig)
-            throw new InvalidOperationException("Empty XDG base-directory variables should use their standard home-directory fallbacks.");
+        string expectedDataHome = Path.GetFullPath(Path.Combine(home, ".local", "share"));
+        if (AppConfig.CacheFolder != expectedCache || AppConfig.ConfigPath != expectedConfig ||
+            AppConfig.ResolveXdgDirectory("XDG_DATA_HOME", Path.Combine(".local", "share")) != expectedDataHome)
+            throw new InvalidOperationException("Empty or relative XDG base-directory variables should use their standard home-directory fallbacks.");
     }
 
     AppConfig.UserDataFolder = root;
@@ -146,4 +150,5 @@ finally
     Directory.Delete(root, recursive: true);
     Environment.SetEnvironmentVariable("XDG_CACHE_HOME", previousXdgCacheHome);
     Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", previousXdgConfigHome);
+    Environment.SetEnvironmentVariable("XDG_DATA_HOME", previousXdgDataHome);
 }

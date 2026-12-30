@@ -16,8 +16,8 @@ public static partial class AppConfig
     public static string? StarwardPortableLauncherExecutePath => StarwardExecutePath;
     public static InstallType InstallType { get; set; } = InstallType.Portable;
     public static bool IsPortable => InstallType is InstallType.Portable;
-    public static string CacheFolder { get; private set; } = Path.Combine(GetXdgDirectory("XDG_CACHE_HOME", ".cache"), "starward");
-    public static string ConfigPath { get; private set; } = Path.Combine(GetXdgDirectory("XDG_CONFIG_HOME", ".config"), "starward", "config.ini");
+    public static string CacheFolder { get; private set; } = Path.Combine(ResolveXdgDirectory("XDG_CACHE_HOME", ".cache"), "starward");
+    public static string ConfigPath { get; private set; } = Path.Combine(ResolveXdgDirectory("XDG_CONFIG_HOME", ".config"), "starward", "config.ini");
     public static string LogFile { get; private set; } = string.Empty;
     public static bool IsAdmin { get; private set; }
     public static bool IsAppInRemovableStorage { get; private set; }
@@ -86,11 +86,7 @@ public static partial class AppConfig
         bool isolated = !string.IsNullOrWhiteSpace(dataDir);
         string root = isolated
             ? Path.GetFullPath(dataDir!)
-            : Path.GetFullPath(Path.Combine(
-                Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } xdg
-                    ? xdg
-                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share"),
-                "starward"));
+            : Path.Combine(ResolveXdgDirectory("XDG_DATA_HOME", Path.Combine(".local", "share")), "starward");
 
         if (Path.GetPathRoot(root) == root)
             throw new ArgumentException("The filesystem root cannot be used as Starward data directory.", nameof(dataDir));
@@ -153,7 +149,7 @@ public static partial class AppConfig
         }
     }
 
-    private static string GetXdgDirectory(string variable, string fallback)
+    internal static string ResolveXdgDirectory(string variable, string fallback)
     {
         string? configuredPath = Environment.GetEnvironmentVariable(variable);
         string value = !string.IsNullOrWhiteSpace(configuredPath) && Path.IsPathFullyQualified(configuredPath)
