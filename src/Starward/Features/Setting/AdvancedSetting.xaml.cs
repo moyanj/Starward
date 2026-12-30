@@ -1,9 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Controls;
-#if WINDOWS
-using Microsoft.Win32;
-#endif
 using Starward.Features.Database;
 using Starward.GameInstall;
 using Starward.Helpers;
@@ -11,9 +8,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
-#if WINDOWS
-using Vanara.PInvoke;
-#endif
 using Windows.System;
 
 
@@ -100,19 +94,10 @@ public sealed partial class AdvancedSetting : PageBase
                             Directory.CreateDirectory(folder);
                         }
                     }
-                    bool linked = false;
-#if WINDOWS
-                    linked = file.PreferHardLink && Kernel32.CreateHardLink(file.Target, file.Source);
-#endif
-                    if (!linked)
-                    {
-                        File.Copy(file.Source, file.Target);
-                    }
+                    File.Copy(file.Source, file.Target);
                     count++;
                 }
             }, UnloadCancellationToken);
-
-            WriteInstalledConfiguration(targetFolder);
 
             MigrationStatusText = string.Format(Lang.AdvancedSetting_Migrate0FilesSuccessfully, count);
             _migrateFinished = true;
@@ -165,18 +150,15 @@ public sealed partial class AdvancedSetting : PageBase
     private static List<MigrationFile> BuildFileList(string sourceRoot, string targetRoot)
     {
         List<MigrationFile> files = [];
-        AddDirectoryFiles(sourceRoot, targetRoot, "image", false, files);
-        AddDirectoryFiles(sourceRoot, targetRoot, "DatabaseBackup", false, files);
-
-        bool screenshotsHardLink = CanUseHardLink(Path.Combine(sourceRoot, "Screenshots"), Path.Combine(targetRoot, "Screenshots"));
-        bool backgroundHardLink = CanUseHardLink(Path.Combine(sourceRoot, "bg"), Path.Combine(targetRoot, "bg"));
-        AddDirectoryFiles(sourceRoot, targetRoot, "Screenshots", screenshotsHardLink, files);
-        AddDirectoryFiles(sourceRoot, targetRoot, "bg", backgroundHardLink, files);
+        AddDirectoryFiles(sourceRoot, targetRoot, "image", files);
+        AddDirectoryFiles(sourceRoot, targetRoot, "DatabaseBackup", files);
+        AddDirectoryFiles(sourceRoot, targetRoot, "Screenshots", files);
+        AddDirectoryFiles(sourceRoot, targetRoot, "bg", files);
         return files;
     }
 
 
-    private static void AddDirectoryFiles(string sourceRoot, string targetRoot, string folderName, bool preferHardLink, List<MigrationFile> files)
+    private static void AddDirectoryFiles(string sourceRoot, string targetRoot, string folderName, List<MigrationFile> files)
     {
         string sourceFolder = Path.Combine(sourceRoot, folderName);
         if (!Directory.Exists(sourceFolder))
@@ -193,61 +175,12 @@ public sealed partial class AdvancedSetting : PageBase
         foreach (string sourceFile in Directory.EnumerateFiles(sourceFolder, "*", SearchOption.AllDirectories))
         {
             string relativePath = Path.GetRelativePath(sourceFolder, sourceFile);
-            files.Add(new MigrationFile(sourceFile, Path.Combine(targetFolder, relativePath), preferHardLink));
+            files.Add(new MigrationFile(sourceFile, Path.Combine(targetFolder, relativePath)));
         }
     }
 
 
-    private static bool CanUseHardLink(string sourceFolder, string targetFolder)
-    {
-#if WINDOWS
-        try
-        {
-            string? sourceRoot = Path.GetPathRoot(Path.GetFullPath(sourceFolder));
-            string? targetRoot = Path.GetPathRoot(Path.GetFullPath(targetFolder));
-            if (string.IsNullOrWhiteSpace(sourceRoot) || string.IsNullOrWhiteSpace(targetRoot))
-            {
-                return false;
-            }
-            if (!string.Equals(sourceRoot, targetRoot, StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-            string format = new DriveInfo(targetRoot!).DriveFormat;
-            return format.Equals("NTFS", StringComparison.OrdinalIgnoreCase)
-                || format.Equals("ReFS", StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
-#else
-        return false;
-#endif
-    }
-
-
-    private static void WriteInstalledConfiguration(string userDataFolder)
-    {
-#if WINDOWS
-        using RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\Starward");
-        key.SetValue("UserDataFolder", Path.GetFullPath(userDataFolder), RegistryValueKind.String);
-        if (!string.IsNullOrWhiteSpace(AppConfig.Language))
-        {
-            key.SetValue("Language", AppConfig.Language, RegistryValueKind.String);
-        }
-        else
-        {
-            key.DeleteValue("Language", false);
-        }
-#else
-        // Linux uses XDG configuration and does not expose a Windows-style installed
-        // configuration registry. AppConfig.UserDataFolder is already the active root.
-#endif
-    }
-
-
-    private sealed record MigrationFile(string Source, string Target, bool PreferHardLink);
+    private sealed record MigrationFile(string Source, string Target);
 
 
     #endregion
