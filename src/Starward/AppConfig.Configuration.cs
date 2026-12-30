@@ -98,9 +98,7 @@ public static partial class AppConfig
     internal static XdgDataRoot ResolveDataRoot(string? dataDir)
     {
         bool isolated = !string.IsNullOrWhiteSpace(dataDir);
-        string root = isolated
-            ? Path.GetFullPath(dataDir!)
-            : Path.Combine(ResolveXdgDirectory("XDG_DATA_HOME", Path.Combine(".local", "share")), "starward");
+        string root = ResolveUserDataRoot(dataDir, GetConfiguredUserDataFolder(ConfigPath));
 
         if (Path.GetPathRoot(root) == root)
             throw new ArgumentException("The filesystem root cannot be used as Starward data directory.", nameof(dataDir));
@@ -116,6 +114,31 @@ public static partial class AppConfig
         Directory.CreateDirectory(cache);
         Directory.CreateDirectory(logs);
         return new XdgDataRoot(root, cache, logs);
+    }
+
+    internal static string? GetConfiguredUserDataFolder(string configPath)
+    {
+        if (!File.Exists(configPath)) return null;
+        foreach (string line in File.ReadLines(configPath))
+        {
+            if (line.StartsWith("UserDataFolder=", StringComparison.OrdinalIgnoreCase))
+            {
+                string value = line["UserDataFolder=".Length..].Trim();
+                if (value.Length == 0) return null;
+                string configDirectory = Path.GetDirectoryName(Path.GetFullPath(configPath))!;
+                return Path.IsPathFullyQualified(value)
+                    ? Path.GetFullPath(value)
+                    : Path.GetFullPath(value, configDirectory);
+            }
+        }
+        return null;
+    }
+
+    internal static string ResolveUserDataRoot(string? dataDir, string? configuredDataDir)
+    {
+        if (!string.IsNullOrWhiteSpace(dataDir)) return Path.GetFullPath(dataDir);
+        if (!string.IsNullOrWhiteSpace(configuredDataDir)) return Path.GetFullPath(configuredDataDir);
+        return Path.Combine(ResolveXdgDirectory("XDG_DATA_HOME", Path.Combine(".local", "share")), "starward");
     }
 
     private static void InitializeIsolatedRoot(string root)

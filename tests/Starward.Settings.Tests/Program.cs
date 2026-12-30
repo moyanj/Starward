@@ -22,6 +22,11 @@ if (OperatingSystem.IsLinux())
 
 string root = Path.Combine(Path.GetTempPath(), "starward-settings-test-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
+string configDirectory = Path.Combine(root, "config");
+Directory.CreateDirectory(configDirectory);
+string configPath = Path.Combine(configDirectory, "config.ini");
+string configuredRelativeDataFolder = Path.Combine("..", "custom-data");
+await File.WriteAllTextAsync(configPath, $"Language=ja-JP{Environment.NewLine}UserDataFolder={configuredRelativeDataFolder}{Environment.NewLine}");
 try
 {
     if (OperatingSystem.IsLinux())
@@ -34,6 +39,12 @@ try
             AppConfig.ResolveXdgDirectory("XDG_DATA_HOME", Path.Combine(".local", "share")) != expectedDataHome)
             throw new InvalidOperationException("Empty or relative XDG base-directory variables should use their standard home-directory fallbacks.");
     }
+
+    string configuredDataFolder = Path.GetFullPath(Path.Combine(configDirectory, configuredRelativeDataFolder));
+    if (AppConfig.GetConfiguredUserDataFolder(configPath) != configuredDataFolder ||
+        AppConfig.ResolveUserDataRoot(null, AppConfig.GetConfiguredUserDataFolder(configPath)) != configuredDataFolder ||
+        AppConfig.ResolveUserDataRoot(root, configuredDataFolder) != Path.GetFullPath(root))
+        throw new InvalidOperationException("Configured user data directory or explicit command-line override was not resolved correctly.");
 
     AppConfig.UserDataFolder = root;
     DatabaseService.SetDatabase(root);
