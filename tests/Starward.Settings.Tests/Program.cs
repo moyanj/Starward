@@ -4,6 +4,7 @@ using Starward.Features.Database;
 using Starward.Features.Passport;
 using Starward.Features.Overlay;
 using Starward.Features.GameSetting;
+using Starward.Features.GameAccount;
 using Starward.Core;
 using Starward.Core.DeviceFp;
 using Starward.GameInstall;
@@ -130,6 +131,18 @@ try
         }
         if (Directory.Exists(Path.Combine(root, "GameSettings")))
             throw new InvalidOperationException("Unsupported Linux game settings must not create a JSON fallback.");
+
+        var gameAccountService = new GameAccountService(Microsoft.Extensions.Logging.Abstractions.NullLogger<GameAccountService>.Instance);
+        if (gameAccountService.GetGameAccountFromRegistry(gameBiz) is not null)
+            throw new InvalidOperationException("Linux game-account registry reads should not return an account.");
+        try
+        {
+            gameAccountService.ChangeGameAccount(new GameAccount { GameBiz = gameBiz, Value = [] });
+            throw new InvalidOperationException("Linux game-account registry writes should report unsupported.");
+        }
+        catch (PlatformNotSupportedException)
+        {
+        }
 
         string hardLinkDirectory = Path.Combine(root, "hard-links");
         Directory.CreateDirectory(hardLinkDirectory);
