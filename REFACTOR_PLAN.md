@@ -124,11 +124,13 @@ Linux 自动更新不属于产品支持范围。删除的是 Linux 应用里的�
 - `src/Starward/Features/GameSetting/GameSettingPage.xaml(.cs)`、`GameSettingService.cs`：保留游戏配置读写、分辨率等支持项；Starward HDR UI/写入入口已移除，`GameSettingService` 的注册表/JSON 双实现已收敛为 Linux per-game JSON 唯一路径。
 - `src/Starward/Features/GameInstall/CutsceneResourceWindow.xaml(.cs)`、`InstallGameDialog.xaml(.cs)`、`PreDownloadDialog.xaml(.cs)`、`PreMerge/`：保留 Linux 已在用的安装/资源路径和任务进度；删 Windows-only 文件对话框、盘符和启动后更新逻辑。
 - `src/Starward/Features/GameLauncher/StartGameButton.xaml(.cs)`、`GameLauncherPage.xaml(.cs)`、`GameLauncherSettingDialog.xaml(.cs)`、`GameNoticeService.cs`、`GameNoticeWindow.xaml(.cs)`、`GameBannerAndPost.xaml(.cs)`：保留页面/公告/启动交互；将服务实现收敛到 Linux，移除 Windows Registry、Windowing、系统通知分支。云游戏入口暂不删除。
+- `GameNoticeService.cs` 目前保留 Windows 注册表回退，Linux 运行路径使用 Starward SQLite 设置；账号与游戏配置的 Linux UI 支持状态按用户后续确认处理。
 - 星布谷地“解除鼠标边界限制”依赖 Win32 `ClipCursor`，Linux 实现原先只是 no-op；Linux 设置入口、绑定和启动后调用已移除，旧 `FreePlanetClipCursor` 配置键暂留以兼容已有用户设置。
 
 ### 截图、背景、图像和桌面服务
 
 - `src/Starward/Features/Screenshot/ScreenshotPage.xaml(.cs)`、`ScreenshotFolderManageDialog.xaml(.cs)`、`ScreenshotItem.cs`、`ScreenshotHelper.cs`、`LinuxDesktopCapture.cs`、`ImageViewWindow2.cs`、`ImageViewWindow2.xaml`、`ImageBatchConvertWindow.xaml(.cs)`：保留 Linux capture、文件管理、查看、转换；移除仅 Windows 的捕获窗口和 Win2D 实现。逐项明确全屏截图与窗口截图边界。
+- `ScreenshotFolderManageDialog.xaml.cs` 打开截图目录已收敛为 Linux `xdg-open` 路径；不再编译保留 Windows `Launcher.LaunchFolderPathAsync` 分支。Release 构建验证通过。
 - `src/Starward/Controls/CachedImage.cs`、`ScreenshotItemsPanel.cs`、`WrapLayout.cs`、`src/Starward/Features/Codec/ImageLoader.cs`、`ImageBatchConverter.cs`、`LinuxImageDocument.cs`：保留当前 Linux 已用缓存/解码/布局路径，去掉 Windows-only codec 分支；不重写页面调用方。
 - `src/Starward/Features/Background/AppBackground.cs`、`AppBackground.xaml`、`BackgroundService.cs`、`BackgroundViewPage.xaml(.cs)`、`BackgroundViewWindow.xaml(.cs)`、`BackgroundSwitcher.xaml(.cs)`、`BackgroundFileItem.cs`：先整合用户当前的 MediaPlayerElement/Uno patch 工作，再决定 Linux 视频后端的最终实现；共享图片背景、下载、切换逻辑保持。已明确不支持 HDR/Win2D 的图形组件不进入背景模块。
 - `src/Starward/Features/Passport/WindowsDeviceFpService.cs`、`PassportService.cs`、`HypLoginWindow.xaml(.cs)`：在上游既有服务文件原位实现 Linux 指纹并保留共用 Passport API/登录 UI；不要新增平行 `LinuxDeviceFpService.cs`。

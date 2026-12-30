@@ -10,12 +10,8 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
-#if WINDOWS
-using Windows.System;
-#else
 using System.Diagnostics;
-#endif
+using System.Threading.Tasks;
 
 
 namespace Starward.Features.Screenshot;
@@ -111,7 +107,7 @@ public sealed partial class ScreenshotFolderManageDialog : ContentDialog
 
 
 
-    private async void Button_OpenFolder_Click(object sender, RoutedEventArgs e)
+    private void Button_OpenFolder_Click(object sender, RoutedEventArgs e)
     {
         try
         {
@@ -119,14 +115,10 @@ public sealed partial class ScreenshotFolderManageDialog : ContentDialog
             {
                 if (Directory.Exists(folder.Folder))
                 {
-#if WINDOWS
-                    await Launcher.LaunchFolderPathAsync(folder.Folder);
-#else
                     var startInfo = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
                     startInfo.ArgumentList.Add(folder.Folder);
                     using Process process = Process.Start(startInfo)
                         ?? throw new InvalidOperationException("Could not start xdg-open.");
-#endif
                 }
             }
         }
