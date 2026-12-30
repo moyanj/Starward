@@ -216,7 +216,11 @@ public sealed partial class FindGamesDialog : ContentDialogBase
         try
         {
             DriveInfo[] drives = DriveInfo.GetDrives();
-            IEnumerable<string> folders = drives.Where(x => x.DriveType is DriveType.Fixed && !DriveHelper.IsDeviceRemovableOrOnUSB(x.RootDirectory.FullName)).Select(x => x.RootDirectory.FullName);
+            IEnumerable<string> folders = drives
+                .Where(x => x.DriveType is DriveType.Fixed && !DriveHelper.IsDeviceRemovableOrOnUSB(x.RootDirectory.FullName))
+                .Where(x => !OperatingSystem.IsLinux() ||
+                    !string.Equals(x.RootDirectory.FullName, Path.GetPathRoot(x.RootDirectory.FullName), StringComparison.Ordinal))
+                .Select(x => x.RootDirectory.FullName);
             await FindByFolderAsync(folders, UnloadCancellationToken);
         }
         catch { }
