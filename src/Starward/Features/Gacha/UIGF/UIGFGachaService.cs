@@ -13,7 +13,6 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Vanara.PInvoke;
 
 namespace Starward.Features.Gacha.UIGF;
 
