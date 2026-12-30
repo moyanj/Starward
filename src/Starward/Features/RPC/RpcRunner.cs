@@ -45,8 +45,6 @@ internal static class RpcRunner
         }
 
         AppConfig.UserDataFolder = dataRoot;
-        Features.Database.DatabaseService.SetDatabase(dataRoot);
-        GameFileDatabase.SetDatabase(dataRoot);
         Directory.CreateDirectory(Path.GetDirectoryName(socketPath)!);
 
         if (File.Exists(socketPath))
