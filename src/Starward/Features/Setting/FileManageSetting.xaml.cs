@@ -4,8 +4,8 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.AppLifecycle;
 using SharpSevenZip;
 using Starward.Features.Database;
+using Starward.Helpers;
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -223,7 +223,7 @@ public sealed partial class FileManageSetting : PageBase
                     };
                     await Launcher.LaunchFolderAsync(folder, options);
 #else
-                    OpenWithXdgOpen(Path.GetDirectoryName(file)!);
+                    await FileDialogHelper.OpenPathAsync(Path.GetDirectoryName(file)!);
 #endif
                 }
                 else
@@ -270,7 +270,7 @@ public sealed partial class FileManageSetting : PageBase
                 options.ItemsToSelect.Add(item);
                 await Launcher.LaunchFolderPathAsync(Path.GetDirectoryName(AppConfig.LogFile), options);
 #else
-                OpenWithXdgOpen(Path.GetDirectoryName(AppConfig.LogFile)!);
+                await FileDialogHelper.OpenPathAsync(Path.GetDirectoryName(AppConfig.LogFile)!);
 #endif
             }
             else
@@ -278,7 +278,9 @@ public sealed partial class FileManageSetting : PageBase
 #if WINDOWS
                 await Launcher.LaunchFolderPathAsync(Path.Combine(AppConfig.CacheFolder, "log"));
 #else
-                OpenWithXdgOpen(Path.Combine(AppConfig.CacheFolder, "log"));
+                var logFolder = Path.Combine(AppConfig.CacheFolder, "log");
+                Directory.CreateDirectory(logFolder);
+                await FileDialogHelper.OpenPathAsync(logFolder);
 #endif
             }
         }
@@ -287,24 +289,6 @@ public sealed partial class FileManageSetting : PageBase
             _logger.LogError(ex, "Open log folder");
         }
     }
-
-
-    private static void OpenWithXdgOpen(string path)
-    {
-        Directory.CreateDirectory(path);
-        using Process process = new()
-        {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = "xdg-open",
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            }
-        };
-        process.StartInfo.ArgumentList.Add(path);
-        process.Start();
-    }
-
 
 
     #endregion
