@@ -1,7 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
-using Microsoft.Graphics.Display;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -254,11 +253,6 @@ public sealed partial class GameSettingPage : PageBase
 
     private void InitializeResolutionItem()
     {
-#if WINDOWS
-        var display = DisplayArea.GetFromWindowId(this.XamlRoot.ContentIslandEnvironment.AppWindowId, DisplayAreaFallback.Nearest);
-        var width = display.OuterBounds.Width;
-        var height = display.OuterBounds.Height;
-#else
         // Uno's Linux compositor does not implement DisplayArea.GetFromWindowId.
         // Use the actual XamlRoot size when available; the fallback keeps the
         // original resolution selector usable during early layout/restore.
@@ -269,7 +263,6 @@ public sealed partial class GameSettingPage : PageBase
             width = 1920;
             height = 1080;
         }
-#endif
         var list = Resolutions.Where(x => x.Width <= width && x.Height <= height).ToList();
         if (list.Count == 0)
         {
