@@ -1,338 +1,180 @@
-﻿using Microsoft.Win32;
-using Starward.Features.Database;
-using Starward.GameInstall;
 using Starward.Helpers;
 using Starward.Setup.Core;
-using System;
 using System.Globalization;
-using System.IO;
 using System.Reflection;
-using System.Security.Principal;
+using System.Runtime.InteropServices;
 using System.Text;
-using System.Text.RegularExpressions;
-using Vanara.PInvoke;
 
 namespace Starward;
 
 public static partial class AppConfig
 {
+    private static string _userDataFolder = string.Empty;
 
-    public static string? StarwardPortableLauncherExecutePath { get; private set; }
-
-    public static string AppVersion { get; private set; }
-
-    public static InstallType InstallType { get; set; }
-
+    public static string AppVersion { get; } = typeof(AppConfig).Assembly.GetName().Version?.ToString() ?? "0.0.0";
+    public static string StarwardExecutePath => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Starward.Linux");
+    public static string? StarwardPortableLauncherExecutePath => StarwardExecutePath;
+    public static InstallType InstallType { get; set; } = InstallType.Portable;
     public static bool IsPortable => InstallType is InstallType.Portable;
-
-    public static bool IsAppInRemovableStorage { get; private set; }
-
-    public static string CacheFolder { get; private set; }
-
-    public static string ConfigPath { get; private set; }
-
-    public static string? Language { get; set; }
-
-    public static string? UserDataFolder { get; set; }
-
+    public static string CacheFolder { get; private set; } = Path.Combine(GetXdgDirectory("XDG_CACHE_HOME", ".cache"), "starward");
+    public static string ConfigPath { get; private set; } = Path.Combine(GetXdgDirectory("XDG_CONFIG_HOME", ".config"), "starward", "config.ini");
+    public static string LogFile { get; private set; } = string.Empty;
     public static bool IsAdmin { get; private set; }
-
+    public static bool IsAppInRemovableStorage { get; private set; }
     public static bool IsWidgetProviderProcess { get; set; }
-
-    public static string LogFile { get; private set; }
-
-
-
-
-    public static void CheckEnviroment()
+    public static string? Language { get; set; }
+    public static string UserDataFolder
     {
-        try
+        get => _userDataFolder;
+        set
         {
-            AppVersion = typeof(AppConfig).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
-            IsAppInRemovableStorage = DriveHelper.IsDeviceRemovableOrOnUSB(AppContext.BaseDirectory);
-
-            string? parentFolder = new DirectoryInfo(AppContext.BaseDirectory).Parent?.FullName;
-            string portableExe = Path.Join(parentFolder, "Starward.exe");
-            string portableVersion = Path.Join(parentFolder, "version.ini");
-
-            if (Directory.Exists(parentFolder) && (File.Exists(portableExe) || File.Exists(portableVersion)))
-            {
-                InstallType = InstallType.Portable;
-                StarwardPortableLauncherExecutePath = portableExe;
-                if (!HaveWritePermission(parentFolder))
-                {
-                    ShowNoPermissionMessageBox(parentFolder);
-                    Environment.Exit(0);
-                }
-            }
-
-            if (IsAppInRemovableStorage && IsPortable)
-            {
-                CacheFolder = Path.Combine(parentFolder!, ".cache");
-                ConfigPath = Path.Combine(parentFolder!, "config.ini");
-            }
-            else if (IsAppInRemovableStorage)
-            {
-                CacheFolder = Path.Combine(Path.GetPathRoot(AppContext.BaseDirectory)!, ".StarwardCache");
-                ConfigPath = Path.Combine(CacheFolder, "config.ini");
-            }
-            else if (IsPortable)
-            {
-                CacheFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Starward");
-                ConfigPath = Path.Combine(parentFolder!, "config.ini");
-            }
-            else
-            {
-                CacheFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Starward");
-            }
-            GameInstallEnv.CacheFolder = CacheFolder;
-
-            string? userDataFolder = null;
-            if (string.IsNullOrWhiteSpace(ConfigPath))
-            {
-#if DEBUG
-                using RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\Starward.Debug");
-#else
-                using RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\Starward");
-#endif
-                userDataFolder = (key.GetValue("UserDataFolder") as string)?.Trim();
-            }
-            else if (File.Exists(ConfigPath))
-            {
-                string text = File.ReadAllText(ConfigPath);
-                userDataFolder = Regex.Match(text, @"UserDataFolder=(.+)").Groups[1].Value.Trim();
-                if (!string.IsNullOrWhiteSpace(userDataFolder) && !Path.IsPathFullyQualified(userDataFolder))
-                {
-                    userDataFolder = Path.GetFullPath(userDataFolder, Path.GetDirectoryName(ConfigPath)!);
-                }
-            }
-
-            if (Directory.Exists(userDataFolder))
-            {
-                if (HaveWritePermission(userDataFolder))
-                {
-                    UserDataFolder = userDataFolder;
-                    DatabaseService.SetDatabase(userDataFolder);
-                    GameFileDatabase.SetDatabase(userDataFolder);
-                    LoadConfiguration();
-                }
-                else
-                {
-                    ShowNoPermissionMessageBox(userDataFolder);
-                    Environment.Exit(0);
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            User32.MessageBox(HWND.NULL, $"{Lang.AppConfig_AnUnknownIssueOccurredDuringInitialization}\n{ex.Message}", "Starward", User32.MB_FLAGS.MB_OK);
-            ClipboardHelper.SetText(ex.ToString());
-            Environment.Exit(0);
+            _userDataFolder = value;
+            Features.Database.DatabaseService.SetDatabase(value);
+            GameInstall.GameFileDatabase.SetDatabase(value);
         }
     }
 
-
-    private static bool HaveWritePermission(string folder)
+    public static void InitializeLinux(XdgDataRoot paths)
     {
-        try
-        {
-            string random = Path.Combine(folder, Guid.CreateVersion7().ToString());
-            File.WriteAllBytes(random, "Write permission test."u8);
-            File.Delete(random);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        CacheFolder = paths.Cache;
+        FileCache.Initialize(Path.Combine(CacheFolder, "images"));
+        LogFile = Path.Combine(paths.Logs, $"Starward_{DateTime.Now:yyMMdd}.log");
+        IsAdmin = GetEffectiveUserId() == 0;
+        IsAppInRemovableStorage = DriveHelper.IsDeviceRemovableOrOnUSB(AppContext.BaseDirectory);
     }
-
-
-    private static void ShowNoPermissionMessageBox(string folder)
-    {
-        if (IsWidgetProviderProcess)
-        {
-            Serilog.Log.Error("No permission to folder: {Folder}", folder);
-            return;
-        }
-        User32.MessageBox(HWND.NULL, $"{Lang.NoPermissionWindow_NoPermissionToFolderRestartOrClose}\n{folder}", "Starward", User32.MB_FLAGS.MB_OK);
-    }
-
-
 
     public static string? GetConfiguredLanguage()
     {
-        try
+        if (!File.Exists(ConfigPath)) return null;
+        foreach (string line in File.ReadLines(ConfigPath))
         {
-            if (string.IsNullOrWhiteSpace(ConfigPath))
+            if (line.StartsWith("Language=", StringComparison.OrdinalIgnoreCase))
             {
-#if DEBUG
-                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Starward.Debug");
-#else
-                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Starward");
-#endif
-                string? lang = (key?.GetValue("Language") as string)?.Trim();
-                return string.IsNullOrWhiteSpace(lang) ? null : lang;
-            }
-            if (File.Exists(ConfigPath))
-            {
-                string text = File.ReadAllText(ConfigPath);
-                string lang = Regex.Match(text, @"Language=(.+)").Groups[1].Value.Trim();
-                return string.IsNullOrWhiteSpace(lang) ? null : lang;
+                string value = line["Language=".Length..].Trim();
+                return value.Length == 0 ? null : value;
             }
         }
-        catch { }
         return null;
     }
 
-
-    public static void SetLanguage(string? lang)
+    public static void SetLanguage(string? language)
     {
-        try
+        if (string.IsNullOrWhiteSpace(language))
         {
-            if (!string.IsNullOrWhiteSpace(lang))
-            {
-                var info = new CultureInfo(lang);
-                CultureInfo.CurrentUICulture = info;
-                CultureInfo.DefaultThreadCurrentUICulture = info;
-                Language = lang;
-            }
-            else
-            {
-                CultureInfo.CurrentUICulture = CultureInfo.InstalledUICulture;
-                CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InstalledUICulture;
-                Language = null;
-            }
+            Language = null;
+            return;
         }
-        catch { }
+        CultureInfo culture = CultureInfo.GetCultureInfo(language);
+        CultureInfo.CurrentUICulture = culture;
+        CultureInfo.DefaultThreadCurrentUICulture = culture;
+        Language = culture.Name;
     }
-
-
-    public static void LoadConfiguration()
-    {
-        try
-        {
-            Directory.CreateDirectory(CacheFolder);
-            FileCache.Initialize(Path.Combine(CacheFolder, "cache"));
-            var webviewFolder = Path.Combine(CacheFolder, "webview");
-            Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", webviewFolder, EnvironmentVariableTarget.Process);
-
-            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-            WindowsPrincipal principal = new WindowsPrincipal(identity);
-            IsAdmin = principal.IsInRole(WindowsBuiltInRole.Administrator);
-
-            if (string.IsNullOrWhiteSpace(ConfigPath))
-            {
-                LoadConfigurationFromRegistry();
-            }
-            else
-            {
-                LoadConfigurationFromConfigFile(ConfigPath);
-            }
-        }
-        catch { }
-    }
-
-
-    private static void LoadConfigurationFromConfigFile(string path)
-    {
-        if (File.Exists(path))
-        {
-            string text = File.ReadAllText(path);
-            string lang = Regex.Match(text, @"Language=(.+)").Groups[1].Value.Trim();
-            SetLanguage(lang);
-        }
-    }
-
-
-    private static void LoadConfigurationFromRegistry()
-    {
-#if DEBUG
-        using var key = Registry.CurrentUser.CreateSubKey(@"Software\Starward.Debug");
-#else
-        using var key = Registry.CurrentUser.CreateSubKey(@"Software\Starward");
-#endif
-        string? lang = (key.GetValue("Language") as string)?.Trim();
-        SetLanguage(lang);
-    }
-
 
     public static void SaveConfiguration()
     {
-        if (string.IsNullOrWhiteSpace(ConfigPath))
-        {
-            SaveConfigurationToRegistry();
-        }
+        string? directory = Path.GetDirectoryName(ConfigPath);
+        if (string.IsNullOrWhiteSpace(directory)) throw new InvalidOperationException("The Linux configuration path has no parent directory.");
+        Directory.CreateDirectory(directory);
+        string temporary = ConfigPath + ".tmp";
+        string content = $"Language={Language ?? string.Empty}{Environment.NewLine}UserDataFolder={UserDataFolder}{Environment.NewLine}";
+        File.WriteAllText(temporary, content, new UTF8Encoding(false));
+        File.Move(temporary, ConfigPath, true);
+    }
+
+    internal static XdgDataRoot ResolveDataRoot(string? dataDir)
+    {
+        bool isolated = !string.IsNullOrWhiteSpace(dataDir);
+        string root = isolated
+            ? Path.GetFullPath(dataDir!)
+            : Path.GetFullPath(Path.Combine(
+                Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } xdg
+                    ? xdg
+                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share"),
+                "starward"));
+
+        if (Path.GetPathRoot(root) == root)
+            throw new ArgumentException("The filesystem root cannot be used as Starward data directory.", nameof(dataDir));
+
+        RejectSymlinkComponents(root);
+        if (isolated)
+            InitializeIsolatedRoot(root);
         else
+            Directory.CreateDirectory(root);
+
+        string cache = Path.Combine(root, "cache");
+        string logs = Path.Combine(root, "log");
+        Directory.CreateDirectory(cache);
+        Directory.CreateDirectory(logs);
+        return new XdgDataRoot(root, cache, logs);
+    }
+
+    private static void InitializeIsolatedRoot(string root)
+    {
+        const string markerName = ".starward-linux-host-root";
+        const string markerValue = "Starward Linux host isolated root";
+        bool existed = Directory.Exists(root);
+        string markerPath = Path.Combine(root, markerName);
+        if (existed && File.Exists(markerPath))
         {
-            SaveConfigurationToConfigFile();
+            RejectSymlinkComponents(markerPath);
+            if (File.ReadAllText(markerPath).Trim() != markerValue)
+                throw new IOException("The data directory ownership marker is invalid.");
+        }
+        else if (existed && Directory.EnumerateFileSystemEntries(root).Any())
+        {
+            throw new IOException("Refusing to initialize a non-empty directory not owned by this Linux host.");
+        }
+
+        Directory.CreateDirectory(root);
+        try
+        {
+            using var marker = new FileStream(markerPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            using var writer = new StreamWriter(marker);
+            writer.WriteLine(markerValue);
+        }
+        catch (IOException) when (File.Exists(markerPath))
+        {
+            RejectSymlinkComponents(markerPath);
+            if (File.ReadAllText(markerPath).Trim() != markerValue)
+                throw new IOException("The data directory ownership marker is invalid.");
         }
     }
 
+    private static void RejectSymlinkComponents(string path)
+    {
+        string full = Path.GetFullPath(path);
+        string? current = Path.GetPathRoot(full);
+        foreach (string part in full[current!.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, part);
+            FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
+            if (info.Exists && (info.Attributes & System.IO.FileAttributes.ReparsePoint) != 0)
+                throw new IOException("The data directory cannot contain a symbolic link or reparse point.");
+        }
+    }
 
-    private static void SaveConfigurationToRegistry()
+    private static string GetXdgDirectory(string variable, string fallback)
+    {
+        string value = Environment.GetEnvironmentVariable(variable) ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), fallback);
+        return Path.GetFullPath(value);
+    }
+
+    private static string ReadMachineId()
     {
         try
         {
-#if DEBUG
-            using var key = Registry.CurrentUser.CreateSubKey(@"Software\Starward.Debug");
-#else
-            using var key = Registry.CurrentUser.CreateSubKey(@"Software\Starward");
-#endif
-            if (!string.IsNullOrWhiteSpace(Language))
-            {
-                key.SetValue("Language", Language);
-            }
-            else
-            {
-                key.DeleteValue("Language", false);
-            }
-            if (!string.IsNullOrWhiteSpace(UserDataFolder))
-            {
-                string dataFolder = UserDataFolder;
-                string? parentFolder = Path.GetDirectoryName(ConfigPath);
-                if (!string.IsNullOrWhiteSpace(parentFolder) && UserDataFolder.StartsWith(parentFolder))
-                {
-                    dataFolder = Path.GetRelativePath(parentFolder, UserDataFolder);
-                }
-                key.SetValue("UserDataFolder", dataFolder);
-            }
-            else
-            {
-                key.DeleteValue("UserDataFolder", false);
-            }
+            string value = File.ReadAllText("/etc/machine-id").Trim();
+            if (value.Length > 0) return value;
         }
-        catch { }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return Environment.MachineName;
     }
 
+    private static uint GetEffectiveUserId() => geteuid();
 
-    private static void SaveConfigurationToConfigFile()
-    {
-        try
-        {
-            StringBuilder sb = new StringBuilder();
-            if (!string.IsNullOrWhiteSpace(UserDataFolder))
-            {
-                string dataFolder = UserDataFolder;
-                string? parentFolder = Path.GetDirectoryName(ConfigPath);
-                if (!string.IsNullOrWhiteSpace(parentFolder) && UserDataFolder.StartsWith(parentFolder))
-                {
-                    dataFolder = Path.GetRelativePath(parentFolder, UserDataFolder);
-                }
-                sb.AppendLine($"Language={Language}");
-                sb.AppendLine($"UserDataFolder={dataFolder}");
-            }
-            else
-            {
-                sb.AppendLine($"Language={Language}");
-                sb.AppendLine($"UserDataFolder=");
-            }
-            Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
-            File.WriteAllText(ConfigPath, sb.ToString());
-        }
-        catch { }
-    }
+    public sealed record XdgDataRoot(string Root, string Cache, string Logs);
 
-
-
+    [DllImport("libc", EntryPoint = "geteuid")]
+    private static extern uint geteuid();
 }

@@ -1,9 +1,11 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
+#if WINDOWS
 using Microsoft.Win32;
+#endif
 using Starward.Core.HoYoPlay;
 using Starward.GameInstall;
 using Starward.GameInstall.Model;
@@ -48,6 +50,28 @@ public sealed partial class FindGamesDialog : ContentDialogBase
     {
         try
         {
+            if (OperatingSystem.IsLinux())
+            {
+                string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                string[] steamRoots =
+                [
+                    Path.Combine(home, ".local", "share", "Steam"),
+                    Path.Combine(home, ".steam", "steam"),
+                    Path.Combine(home, ".steam", "root"),
+                ];
+                IEnumerable<string> searchFolders = steamRoots
+                    .SelectMany(root => GetSteamLibraryRoots(root).Append(root))
+                    .Select(root => Path.Combine(root, "steamapps", "common"))
+                    .Append(Path.Combine(home, "Games"))
+                    .Append("/mnt")
+                    .Append("/media")
+                    .Append(Path.Combine("/run/media", Environment.UserName))
+                    .Where(Directory.Exists)
+                    .Distinct(StringComparer.Ordinal);
+                await FindByFolderAsync(searchFolders, UnloadCancellationToken);
+                return;
+            }
+#if WINDOWS
             Grid_SelectFolder.Visibility = Visibility.Collapsed;
             StackPanel_Searching.Visibility = Visibility.Visible;
 
@@ -108,6 +132,7 @@ public sealed partial class FindGamesDialog : ContentDialogBase
                 return;
             }
             FindGames = models;
+#endif
         }
         catch (OperationCanceledException)
         {
@@ -124,6 +149,35 @@ public sealed partial class FindGamesDialog : ContentDialogBase
         {
             StackPanel_Searching.Visibility = Visibility.Collapsed;
         }
+    }
+
+
+    private static IEnumerable<string> GetSteamLibraryRoots(string steamRoot)
+    {
+        string libraryFoldersPath = Path.Combine(steamRoot, "steamapps", "libraryfolders.vdf");
+        if (!File.Exists(libraryFoldersPath))
+        {
+            return [];
+        }
+
+        List<string> roots = [];
+        foreach (string line in File.ReadLines(libraryFoldersPath))
+        {
+            string entry = line.Trim();
+            if (!entry.StartsWith("\"path\"", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            int keyEnd = entry.IndexOf('"', 1);
+            int valueStart = entry.IndexOf('"', keyEnd + 1);
+            int valueEnd = entry.IndexOf('"', valueStart + 1);
+            if (valueStart >= 0 && valueEnd > valueStart + 1)
+            {
+                roots.Add(entry[(valueStart + 1)..valueEnd]);
+            }
+        }
+        return roots;
     }
 
 
@@ -318,7 +372,7 @@ public sealed partial class FindGamesDialog : ContentDialogBase
     {
         EnumerationOptions option = new EnumerationOptions
         {
-            AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint | FileAttributes.Offline | (FileAttributes)0x440000,
+            AttributesToSkip = System.IO.FileAttributes.Hidden | System.IO.FileAttributes.System | System.IO.FileAttributes.ReparsePoint | System.IO.FileAttributes.Offline | (System.IO.FileAttributes)0x440000,
             IgnoreInaccessible = true,
             RecurseSubdirectories = true,
         };

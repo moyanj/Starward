@@ -1,6 +1,7 @@
-﻿using Microsoft.Win32;
 using Starward.Core;
 using System;
+using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -47,7 +48,7 @@ internal static class GameSettingService
                 GameBiz.hkrpg => GraphicsSettings_PCResolution_h431323223,
                 _ => ""
             };
-            var data = Registry.GetValue(keyPath, keyName, null) as byte[];
+            var data = ReadValue(keyPath, keyName, null) as byte[];
             if (data is not null)
             {
                 var str = Encoding.UTF8.GetString(data).TrimEnd('\0');
@@ -56,9 +57,9 @@ internal static class GameSettingService
         }
         if (biz.ToGame() == GameBiz.hk4e)
         {
-            var fullScreen = (int)(Registry.GetValue(keyPath, Screenmanager_Is_Fullscreen_mode_h3981298716, 0) ?? 0) != 0;
-            var width = (int)(Registry.GetValue(keyPath, Screenmanager_Resolution_Width_h182942802, 0) ?? 0);
-            var height = (int)(Registry.GetValue(keyPath, Screenmanager_Resolution_Height_h2627697771, 0) ?? 0);
+            var fullScreen = Convert.ToInt32(ReadValue(keyPath, Screenmanager_Is_Fullscreen_mode_h3981298716, 0) ?? 0) != 0;
+            var width = Convert.ToInt32(ReadValue(keyPath, Screenmanager_Resolution_Width_h182942802, 0) ?? 0);
+            var height = Convert.ToInt32(ReadValue(keyPath, Screenmanager_Resolution_Height_h2627697771, 0) ?? 0);
             if (width * height > 0)
             {
                 return new GraphicsSettings_PCResolution_h431323223 { Width = width, Height = height, IsFullScreen = fullScreen };
@@ -66,9 +67,9 @@ internal static class GameSettingService
         }
         if (biz.ToGame() == GameBiz.nap)
         {
-            var fullScreen = (int)(Registry.GetValue(keyPath, Screenmanager_Fullscreen_mode_h3630240806, 0) ?? 0) != 3;
-            var width = (int)(Registry.GetValue(keyPath, Screenmanager_Resolution_Width_h182942802, 0) ?? 0);
-            var height = (int)(Registry.GetValue(keyPath, Screenmanager_Resolution_Height_h2627697771, 0) ?? 0);
+            var fullScreen = Convert.ToInt32(ReadValue(keyPath, Screenmanager_Fullscreen_mode_h3630240806, 0) ?? 0) != 3;
+            var width = Convert.ToInt32(ReadValue(keyPath, Screenmanager_Resolution_Width_h182942802, 0) ?? 0);
+            var height = Convert.ToInt32(ReadValue(keyPath, Screenmanager_Resolution_Height_h2627697771, 0) ?? 0);
             if (width * height > 0)
             {
                 return new GraphicsSettings_PCResolution_h431323223 { Width = width, Height = height, IsFullScreen = fullScreen };
@@ -85,30 +86,30 @@ internal static class GameSettingService
         if (biz.ToGame() == GameBiz.bh3)
         {
             var str = JsonSerializer.Serialize(model) + "\0";
-            Registry.SetValue(keyPath, GENERAL_DATA_V2_ScreenSettingData_h1916288658, Encoding.UTF8.GetBytes(str));
-            Registry.SetValue(keyPath, Screenmanager_Is_Fullscreen_mode_h3981298716, model.IsFullScreen ? 1 : 0);
-            Registry.SetValue(keyPath, Screenmanager_Resolution_Width_h182942802, model.Width);
-            Registry.SetValue(keyPath, Screenmanager_Resolution_Height_h2627697771, model.Height);
+            WriteValue(keyPath, GENERAL_DATA_V2_ScreenSettingData_h1916288658, Encoding.UTF8.GetBytes(str));
+            WriteValue(keyPath, Screenmanager_Is_Fullscreen_mode_h3981298716, model.IsFullScreen ? 1 : 0);
+            WriteValue(keyPath, Screenmanager_Resolution_Width_h182942802, model.Width);
+            WriteValue(keyPath, Screenmanager_Resolution_Height_h2627697771, model.Height);
         }
         if (biz.ToGame() == GameBiz.hkrpg)
         {
             var str = JsonSerializer.Serialize(model) + "\0";
-            Registry.SetValue(keyPath, GraphicsSettings_PCResolution_h431323223, Encoding.UTF8.GetBytes(str));
-            Registry.SetValue(keyPath, Screenmanager_Fullscreen_mode_h3630240806, model.IsFullScreen ? 1 : 3);
-            Registry.SetValue(keyPath, Screenmanager_Resolution_Width_h182942802, model.Width);
-            Registry.SetValue(keyPath, Screenmanager_Resolution_Height_h2627697771, model.Height);
+            WriteValue(keyPath, GraphicsSettings_PCResolution_h431323223, Encoding.UTF8.GetBytes(str));
+            WriteValue(keyPath, Screenmanager_Fullscreen_mode_h3630240806, model.IsFullScreen ? 1 : 3);
+            WriteValue(keyPath, Screenmanager_Resolution_Width_h182942802, model.Width);
+            WriteValue(keyPath, Screenmanager_Resolution_Height_h2627697771, model.Height);
         }
         if (biz.ToGame() == GameBiz.hk4e)
         {
-            Registry.SetValue(keyPath, Screenmanager_Is_Fullscreen_mode_h3981298716, model.IsFullScreen ? 1 : 0);
-            Registry.SetValue(keyPath, Screenmanager_Resolution_Width_h182942802, model.Width);
-            Registry.SetValue(keyPath, Screenmanager_Resolution_Height_h2627697771, model.Height);
+            WriteValue(keyPath, Screenmanager_Is_Fullscreen_mode_h3981298716, model.IsFullScreen ? 1 : 0);
+            WriteValue(keyPath, Screenmanager_Resolution_Width_h182942802, model.Width);
+            WriteValue(keyPath, Screenmanager_Resolution_Height_h2627697771, model.Height);
         }
         if (biz.ToGame() == GameBiz.nap)
         {
-            Registry.SetValue(keyPath, Screenmanager_Fullscreen_mode_h3630240806, model.IsFullScreen ? 1 : 3);
-            Registry.SetValue(keyPath, Screenmanager_Resolution_Width_h182942802, model.Width);
-            Registry.SetValue(keyPath, Screenmanager_Resolution_Height_h2627697771, model.Height);
+            WriteValue(keyPath, Screenmanager_Fullscreen_mode_h3630240806, model.IsFullScreen ? 1 : 3);
+            WriteValue(keyPath, Screenmanager_Resolution_Width_h182942802, model.Width);
+            WriteValue(keyPath, Screenmanager_Resolution_Height_h2627697771, model.Height);
         }
     }
 
@@ -120,7 +121,7 @@ internal static class GameSettingService
         var keyPath = biz.GetGameRegistryKey();
         if (biz.ToGame() == GameBiz.hk4e)
         {
-            var data = Registry.GetValue(keyPath, GENERAL_DATA_h2389025596, null) as byte[];
+            var data = ReadValue(keyPath, GENERAL_DATA_h2389025596, null) as byte[];
             if (data is not null)
             {
                 var str = Encoding.UTF8.GetString(data).TrimEnd('\0');
@@ -130,7 +131,7 @@ internal static class GameSettingService
         }
         if (biz.ToGame() == GameBiz.hkrpg)
         {
-            var data = Registry.GetValue(keyPath, LanguageSettings_LocalAudioLanguage_h882585060, null) as byte[];
+            var data = ReadValue(keyPath, LanguageSettings_LocalAudioLanguage_h882585060, null) as byte[];
             if (data is not null)
             {
                 var str = Encoding.UTF8.GetString(data).TrimEnd('\0');
@@ -153,7 +154,7 @@ internal static class GameSettingService
         var keyPath = biz.GetGameRegistryKey();
         if (biz.Game is GameBiz.hk4e)
         {
-            var data = Registry.GetValue(keyPath, GENERAL_DATA_h2389025596, null) as byte[];
+            var data = ReadValue(keyPath, GENERAL_DATA_h2389025596, null) as byte[];
             JsonNode? node = null;
             if (data is not null)
             {
@@ -162,7 +163,7 @@ internal static class GameSettingService
                 node?["deviceVoiceLanguageType"] = lang;
             }
             string value = $"{node?.ToJsonString() ?? ($$"""{"deviceVoiceLanguageType":{{lang}}}""")}\0";
-            Registry.SetValue(keyPath, GENERAL_DATA_h2389025596, Encoding.UTF8.GetBytes(value));
+            WriteValue(keyPath, GENERAL_DATA_h2389025596, Encoding.UTF8.GetBytes(value));
         }
         if (biz.Game is GameBiz.hkrpg)
         {
@@ -176,7 +177,7 @@ internal static class GameSettingService
             };
             if (!string.IsNullOrWhiteSpace(str))
             {
-                Registry.SetValue(keyPath, LanguageSettings_LocalAudioLanguage_h882585060, Encoding.UTF8.GetBytes(str));
+                WriteValue(keyPath, LanguageSettings_LocalAudioLanguage_h882585060, Encoding.UTF8.GetBytes(str));
             }
         }
     }
@@ -188,7 +189,7 @@ internal static class GameSettingService
         if (biz.Game is GameBiz.hkrpg)
         {
             string key = biz.GetGameRegistryKey();
-            byte[]? data = Registry.GetValue(key, GraphicsSettings_Model_h2986158309, null) as byte[];
+            byte[]? data = ReadValue(key, GraphicsSettings_Model_h2986158309, null) as byte[];
             if (data is not null)
             {
                 string str = Encoding.UTF8.GetString(data).TrimEnd('\0');
@@ -222,7 +223,7 @@ internal static class GameSettingService
             };
             string key = biz.GetGameRegistryKey();
             JsonNode? node = null;
-            byte[]? data = Registry.GetValue(key, GraphicsSettings_Model_h2986158309, null) as byte[];
+            byte[]? data = ReadValue(key, GraphicsSettings_Model_h2986158309, null) as byte[];
             if (data is not null)
             {
                 string str = Encoding.UTF8.GetString(data).TrimEnd('\0');
@@ -239,8 +240,8 @@ internal static class GameSettingService
             }
             value += "\0";
             // 画质预设设置为0（自定义）时，帧率设置方能生效
-            Registry.SetValue(key, GraphicsSettings_GraphicsQuality_h523255858, 0);
-            Registry.SetValue(key, GraphicsSettings_Model_h2986158309, Encoding.UTF8.GetBytes(value));
+            WriteValue(key, GraphicsSettings_GraphicsQuality_h523255858, 0);
+            WriteValue(key, GraphicsSettings_Model_h2986158309, Encoding.UTF8.GetBytes(value));
         }
     }
 
@@ -251,7 +252,7 @@ internal static class GameSettingService
         if (biz.Game is GameBiz.hk4e)
         {
             string key = biz.GetGameRegistryKey();
-            Registry.SetValue(key, WINDOWS_HDR_ON_h3132281285, enableHDR ? 1 : 0);
+            WriteValue(key, WINDOWS_HDR_ON_h3132281285, enableHDR ? 1 : 0);
         }
     }
 
@@ -265,7 +266,7 @@ internal static class GameSettingService
         if (biz.Game is GameBiz.hk4e)
         {
             string key = biz.GetGameRegistryKey();
-            byte[]? data = Registry.GetValue(key, GENERAL_DATA_h2389025596, null) as byte[];
+            byte[]? data = ReadValue(key, GENERAL_DATA_h2389025596, null) as byte[];
             if (data is not null)
             {
                 string str = Encoding.UTF8.GetString(data).TrimEnd('\0');
@@ -294,7 +295,7 @@ internal static class GameSettingService
         if (biz.Game is GameBiz.hk4e)
         {
             string key = biz.GetGameRegistryKey();
-            byte[]? data = Registry.GetValue(key, GENERAL_DATA_h2389025596, null) as byte[];
+            byte[]? data = ReadValue(key, GENERAL_DATA_h2389025596, null) as byte[];
             JsonNode? node = null;
             if (data is not null)
             {
@@ -305,8 +306,77 @@ internal static class GameSettingService
                 node?["uiPaperWhite"] = uiLuminance;
             }
             string value = $"{node?.ToJsonString() ?? ($$"""{"maxLuminosity":{{maxLuminance}},"scenePaperWhite":{{sceneLuminance}},"uiPaperWhite":{{uiLuminance}}""")}\0";
-            Registry.SetValue(key, GENERAL_DATA_h2389025596, Encoding.UTF8.GetBytes(value));
+            WriteValue(key, GENERAL_DATA_h2389025596, Encoding.UTF8.GetBytes(value));
         }
+    }
+
+    private static readonly object LinuxStoreLock = new();
+
+    /// <summary>Reads the original registry value on Windows and a per-game JSON value on Linux.</summary>
+    private static object? ReadValue(string keyPath, string valueName, object? defaultValue)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return Microsoft.Win32.Registry.GetValue(keyPath, valueName, defaultValue);
+        }
+
+        lock (LinuxStoreLock)
+        {
+            JsonObject values = LoadLinuxValues(keyPath);
+            if (values[valueName] is not JsonObject stored || stored["type"]?.GetValue<string>() is not string type)
+            {
+                return defaultValue;
+            }
+
+            return type switch
+            {
+                "bytes" => Convert.FromBase64String(stored["value"]?.GetValue<string>() ?? string.Empty),
+                "int" => stored["value"]?.GetValue<int>() ?? 0,
+                _ => defaultValue,
+            };
+        }
+    }
+
+    /// <summary>Writes the original registry value on Windows and an atomic JSON value on Linux.</summary>
+    private static void WriteValue(string keyPath, string valueName, object value)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Microsoft.Win32.Registry.SetValue(keyPath, valueName, value);
+            return;
+        }
+
+        lock (LinuxStoreLock)
+        {
+            string directory = Path.Combine(AppConfig.UserDataFolder, "GameSettings");
+            Directory.CreateDirectory(directory);
+            string target = GetLinuxStorePath(keyPath);
+            JsonObject values = LoadLinuxValues(keyPath);
+            values[valueName] = value switch
+            {
+                byte[] bytes => new JsonObject { ["type"] = "bytes", ["value"] = Convert.ToBase64String(bytes) },
+                int number => new JsonObject { ["type"] = "int", ["value"] = number },
+                _ => throw new ArgumentException($"Unsupported game setting value type: {value.GetType().FullName}", nameof(value)),
+            };
+
+            string temporary = target + ".tmp-" + Guid.NewGuid().ToString("N");
+            File.WriteAllText(temporary, values.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporary, target, overwrite: true);
+        }
+    }
+
+    private static JsonObject LoadLinuxValues(string keyPath)
+    {
+        string path = GetLinuxStorePath(keyPath);
+        if (!File.Exists(path)) return new JsonObject();
+        try { return JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? new JsonObject(); }
+        catch (JsonException) { return new JsonObject(); }
+    }
+
+    private static string GetLinuxStorePath(string keyPath)
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(keyPath));
+        return Path.Combine(AppConfig.UserDataFolder, "GameSettings", Convert.ToHexString(hash) + ".json");
     }
 
 

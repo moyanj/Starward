@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Timers;
 
@@ -9,7 +9,7 @@ internal static class LogUploadService
 
     private static LogUploadClient _client;
 
-    private static Timer _timer;
+    private static System.Timers.Timer _timer;
 
     private static DateTimeOffset _startTime;
 
@@ -20,7 +20,7 @@ internal static class LogUploadService
     {
         try
         {
-            _timer = new Timer(TimeSpan.FromMinutes(5));
+            _timer = new System.Timers.Timer(TimeSpan.FromMinutes(5));
             _timer.Elapsed += UploadLog;
             _timer.Start();
             _startTime = DateTimeOffset.Now;

@@ -295,7 +295,6 @@
 
                         <Pivot x:Name="Pivot_GachaItemList1000"
                                Grid.Row="8"
-                               SelectedIndex="0"
                                SelectionChanged="GachaItemList1000_SelectionChanged">
                             <Pivot.Resources>
                                 <Thickness x:Key="PivotItemMargin">0,0,0,0</Thickness>
@@ -498,7 +497,6 @@
 
                         <Pivot x:Name="Pivot_GachaItemList2000"
                                Grid.Row="8"
-                               SelectedIndex="0"
                                SelectionChanged="GachaItemList2000_SelectionChanged">
                             <Pivot.Resources>
                                 <Thickness x:Key="PivotItemMargin">0,0,0,0</Thickness>

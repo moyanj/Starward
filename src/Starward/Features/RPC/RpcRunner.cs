@@ -1,162 +1,100 @@
-﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Grpc.AspNetCore.Server;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Microsoft.Windows.AppLifecycle;
-using Serilog;
 using Starward.Features.GameInstall;
 using Starward.GameInstall;
-using System;
 using System.Diagnostics;
-using System.IO;
 using System.IO.Compression;
-using System.IO.Pipes;
 using System.Net;
 using System.Net.Http;
-using System.Security.AccessControl;
-using System.Security.Principal;
-using ZiggyCreatures.Caching.Fusion;
+using System.Net.Sockets;
 
 namespace Starward.Features.RPC;
 
-public static class RpcRunner
+/// <summary>Starts the Linux game-install gRPC server on a private Unix-domain socket.</summary>
+internal static class RpcRunner
 {
-
-    public static void Run(string[] args)
+    public static async Task RunAsync(string[] args)
     {
-        if (args.Length < 2 || args[1] is not RpcService.StartupMagic)
+        if (args.Length < 6 || args[0] != "rpc" || args[1] != RpcService.StartupMagic ||
+            !int.TryParse(args[2], out int parentPid) || string.IsNullOrWhiteSpace(args[3]) ||
+            string.IsNullOrWhiteSpace(args[4]) || string.IsNullOrWhiteSpace(args[5]))
         {
-            return;
+            throw new ArgumentException("Invalid Linux RPC startup arguments.");
         }
-        if (!AppConfig.IsAdmin || !AppInstance.FindOrRegisterForKey("Starward.RPC").IsCurrent)
+
+        string socketPath = args[4];
+        string dataRoot = args[5];
+        string authorization = args[3];
+        if (Path.GetFullPath(socketPath) != socketPath || socketPath.Length > 100)
+        {
+            throw new ArgumentException("Invalid or too-long Unix socket path.");
+        }
+
+        try
+        {
+            using Process parent = Process.GetProcessById(parentPid);
+            if (parent.HasExited) return;
+        }
+        catch (ArgumentException)
         {
             return;
         }
 
-        bool parentProcess = false;
-        if (args.Length > 2 && int.TryParse(args[2], out int pid))
+        AppConfig.UserDataFolder = dataRoot;
+        Features.Database.DatabaseService.SetDatabase(dataRoot);
+        GameFileDatabase.SetDatabase(dataRoot);
+        Directory.CreateDirectory(Path.GetDirectoryName(socketPath)!);
+
+        if (File.Exists(socketPath))
         {
+            using var probe = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             try
             {
-                var p = Process.GetProcessById(pid);
-                p.EnableRaisingEvents = true;
-                p.Exited += (_, _) => Environment.Exit(0);
-            }
-            catch { }
-        }
-        if (!parentProcess)
-        {
-            var instance = App.FindInstanceForKey("Starward.Main");
-            if (instance is null)
-            {
+                await probe.ConnectAsync(new UnixDomainSocketEndPoint(socketPath));
                 return;
             }
-            var p = Process.GetProcessById((int)instance.ProcessId);
-            p.EnableRaisingEvents = true;
-            p.Exited += (_, _) => Environment.Exit(0);
-        }
-
-        string? authorization = null;
-        if (args.Length > 3)
-        {
-            authorization = args[3];
-        }
-
-
-        var builder = WebApplication.CreateBuilder(args);
-
-        var logFolder = Path.Combine(AppConfig.CacheFolder, "log");
-        Directory.CreateDirectory(logFolder);
-        var logFile = Path.Combine(logFolder, $"Starward_{DateTime.Now:yyMMdd}.log");
-        Log.Logger = new LoggerConfiguration().WriteTo.File(path: logFile, shared: true, outputTemplate: $$"""[{Timestamp:HH:mm:ss.fff}] [{Level:u4}] [Starward RPC ({{Environment.ProcessId}})] {SourceContext} {ExtraContext}{NewLine}{Message}{NewLine}{Exception}{NewLine}""")
-                                              .Enrich.FromLogContext()
-                                              .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
-                                              .MinimumLevel.Override("Microsoft.Hosting.Lifetime", Serilog.Events.LogEventLevel.Warning)
-                                              .MinimumLevel.Override("ZiggyCreatures.Caching.Fusion", Serilog.Events.LogEventLevel.Error)
-                                              .CreateLogger();
-        Log.Information($"Welcome to Starward RPC v{AppConfig.AppVersion}\r\nSystem: {Environment.OSVersion}\r\nCommand Line: {Environment.CommandLine}");
-
-        builder.WebHost.ConfigureKestrel(serverOptions =>
-        {
-            serverOptions.ListenNamedPipe(RpcService.PipeName, listenOptions =>
+            catch (SocketException)
             {
-                listenOptions.Protocols = HttpProtocols.Http2;
-            });
-        }).UseNamedPipes(options =>
-        {
-            var defaultSecurity = new PipeSecurity();
-            var usersGroup = new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
-            defaultSecurity.AddAccessRule(new PipeAccessRule(usersGroup, PipeAccessRights.ReadWrite | PipeAccessRights.CreateNewInstance, AccessControlType.Allow));
-            options.PipeSecurity = defaultSecurity;
-            options.CurrentUserOnly = false;
-        });
+                File.Delete(socketPath);
+            }
+        }
 
+        var builder = WebApplication.CreateBuilder(args: []);
+        builder.WebHost.ConfigureKestrel(options => options.ListenUnixSocket(socketPath, listen => listen.Protocols = HttpProtocols.Http2));
         builder.Services.AddGrpc(options =>
         {
             options.EnableDetailedErrors = true;
             options.ResponseCompressionLevel = CompressionLevel.NoCompression;
         });
-
-        builder.Services.AddHttpClient().ConfigureHttpClientDefaults(config =>
-        {
-            config.RemoveAllLoggers();
-            config.ConfigureHttpClient(client =>
-            {
-                client.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrHigher;
-                client.DefaultRequestHeaders.Add("User-Agent", $"Starward.RPC/{AppConfig.AppVersion}");
-            });
-            config.ConfigurePrimaryHttpMessageHandler(GetDefaultSocketsHttpHandler);
-        });
-
-        builder.Logging.ClearProviders();
-        builder.Logging.AddSerilog(Log.Logger, dispose: true);
-
-        builder.Services.AddMemoryCache();
+        builder.Services.AddHttpClient();
         builder.Services.AddStarwardGameInstall();
-        builder.Services.AddFusionCache().WithDefaultEntryOptions(op =>
-                                         {
-                                             op.Duration = TimeSpan.FromMinutes(5);
-                                             op.EagerRefreshThreshold = 0.6f;
-                                             op.AllowStaleOnReadOnly = true;
-                                         });
-
 
         var app = builder.Build();
-
-        if (!string.IsNullOrWhiteSpace(authorization))
+        app.Use(async (context, next) =>
         {
-            app.Use(async (context, next) =>
+            if (!string.Equals(context.Request.Headers.Authorization.ToString(), authorization, StringComparison.Ordinal))
             {
-                if (context.Request.Headers.Authorization.ToString() != authorization)
-                {
-                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                    return;
-                }
-                await next(context);
-            });
-        }
-
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+            await next(context);
+        });
         app.MapGrpcService<GameInstallController>();
 
-        app.Run();
-    }
-
-
-
-    private static SocketsHttpHandler GetDefaultSocketsHttpHandler()
-    {
-        return new SocketsHttpHandler
+        using Process owner = Process.GetProcessById(parentPid);
+        owner.EnableRaisingEvents = true;
+        owner.Exited += (_, _) => _ = app.StopAsync();
+        try
         {
-            AutomaticDecompression = DecompressionMethods.All,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-            EnableMultipleHttp2Connections = true,
-            EnableMultipleHttp3Connections = true,
-        };
+            await app.RunAsync();
+        }
+        finally
+        {
+            if (File.Exists(socketPath)) File.Delete(socketPath);
+        }
     }
-
-
-
-
 }

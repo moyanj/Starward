@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
@@ -10,7 +10,6 @@ using Starward.Core;
 using Starward.Core.HoYoPlay;
 using Starward.Features.Gacha;
 using Starward.Features.GameLauncher;
-using Starward.Features.GamepadControl;
 using Starward.Features.GameRecord;
 using Starward.Features.GameSelector;
 using Starward.Features.Passport;
@@ -45,7 +44,7 @@ public sealed partial class MainView : UserControl
 
     private readonly HoYoPlayService _hoYoPlayService = AppConfig.GetService<HoYoPlayService>();
 
-    private readonly WindowsDeviceFpService _windowsDeviceFpService = AppConfig.GetService<WindowsDeviceFpService>();
+    private readonly WindowsDeviceFpService _deviceFpService = AppConfig.GetService<WindowsDeviceFpService>();
 
 
     public GameId? CurrentGameId { get; private set => SetProperty(ref field, value); }
@@ -97,15 +96,8 @@ public sealed partial class MainView : UserControl
     private async void MainView_Loaded(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
         CheckSystemProxy();
-        HotkeyManager.InitializeHotkey(this.XamlRoot.GetWindowHandle());
         _ = CheckUpdateOrShowRecentUpdateContentAsync();
         LogUploadService.Start();
-        if (AppConfig.EnableGamepadController)
-        {
-            await Task.Delay(1000);
-            var queue = Content.DispatcherQueue;
-            _ = Task.Run(() => GamepadController.Initialize(queue));
-        }
     }
 
 
@@ -249,33 +241,37 @@ public sealed partial class MainView : UserControl
     {
         try
         {
-            if (args.InvokedItemContainer?.IsSelected ?? false)
-            {
-                return;
-            }
             if (args.IsSettingsInvoked)
             {
-                NavigateTo(typeof(SettingPage));
-            }
-            else
-            {
-                if (args.InvokedItemContainer is NavigationViewItem item)
+                if (MainView_Frame.SourcePageType != typeof(SettingPage))
                 {
-                    var type = item.Tag switch
-                    {
-                        nameof(GameLauncherPage) => typeof(GameLauncherPage),
-                        nameof(ScreenshotPage) => typeof(ScreenshotPage),
-                        nameof(GachaLogPage) => typeof(GachaLogPage),
-                        nameof(GameRecordPage) => typeof(GameRecordPage),
-                        nameof(SelfQueryPage) => typeof(SelfQueryPage),
-                        nameof(GenshinBeyondGachaPage) => typeof(GenshinBeyondGachaPage),
-                        _ => null,
-                    };
+                    NavigateTo(typeof(SettingPage));
+                }
+                return;
+            }
+
+            if (args.InvokedItemContainer is NavigationViewItem item)
+            {
+                var type = item.Tag switch
+                {
+                    nameof(GameLauncherPage) => typeof(GameLauncherPage),
+                    nameof(ScreenshotPage) => typeof(ScreenshotPage),
+                    nameof(GachaLogPage) => typeof(GachaLogPage),
+                    nameof(GameRecordPage) => typeof(GameRecordPage),
+                    nameof(SelfQueryPage) => typeof(SelfQueryPage),
+                    nameof(GenshinBeyondGachaPage) => typeof(GenshinBeyondGachaPage),
+                    _ => null,
+                };
+                if (type is not null && MainView_Frame.SourcePageType != type)
+                {
                     NavigateTo(type);
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Navigate from main navigation view");
+        }
     }
 
 
@@ -391,12 +387,17 @@ public sealed partial class MainView : UserControl
                 _ = NuGetVersion.TryParse(AppConfig.LastAppVersion, out var lastVersion);
                 if (appVersion != lastVersion)
                 {
-                    if (AppConfig.ShowUpdateContentAfterUpdateRestart)
+                    if (AppConfig.ShowUpdateContentAfterUpdateRestart && !OperatingSystem.IsLinux())
                     {
                         new UpdateWindow().Activate();
                     }
                     else
                     {
+                        if (AppConfig.ShowUpdateContentAfterUpdateRestart && OperatingSystem.IsLinux())
+                        {
+                            // The recent-update window depends on WebView2 APIs that Uno/Linux does not implement.
+                            _logger.LogInformation("Skipping the post-update WebView content window on Linux.");
+                        }
                         AppConfig.LastAppVersion = AppConfig.AppVersion;
                     }
                     _lastCheckUpdateTime = DateTimeOffset.Now - TimeSpan.FromMinutes(55);
@@ -459,7 +460,7 @@ public sealed partial class MainView : UserControl
             UpdateHypFlyoutLayout();
             if (CurrentLauncherConfig?.CanLogin ?? false)
             {
-                _ = _windowsDeviceFpService.InitializeDeviceFpAsync(CurrentLauncherConfig.Region);
+                _ = _deviceFpService.InitializeDeviceFpAsync(CurrentLauncherConfig.Region);
                 PassportUsers = new(PassportService.GetPassportUserInfos(CurrentLauncherConfig.Region));
                 if (PassportUsers.Count > 0)
                 {
@@ -509,7 +510,6 @@ public sealed partial class MainView : UserControl
             {
                 var model = await new HypLoginWindow
                 {
-                    ParentWindowHandle = MainWindow.Current.WindowHandle,
                     ServerRegion = CurrentLauncherConfig.Region
                 }.LoginAsync();
                 if (model is not null)

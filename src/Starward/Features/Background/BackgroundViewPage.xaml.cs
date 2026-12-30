@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -124,7 +124,17 @@ public sealed partial class BackgroundViewPage : PageBase
             string folder = Path.Join(AppConfig.CacheFolder, "bg");
             if (Directory.Exists(folder))
             {
-                await Launcher.LaunchFolderPathAsync(folder);
+                using Process process = new()
+                {
+                    StartInfo = new ProcessStartInfo
+                    {
+                        FileName = "xdg-open",
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                    }
+                };
+                process.StartInfo.ArgumentList.Add(folder);
+                process.Start();
             }
         }
         catch (Exception ex)

@@ -1,7 +1,6 @@
-﻿using CommunityToolkit.HighPerformance;
+using CommunityToolkit.HighPerformance;
 using Dapper;
 using Microsoft.Extensions.Logging;
-using Microsoft.Win32;
 using Starward.Core;
 using Starward.Core.DeviceFp;
 using Starward.Core.GameRecord;
@@ -275,9 +274,33 @@ internal class PassportService
 
     private static byte[] GenerateSecretKey()
     {
-        string guid = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography", "MachineGuid", null) as string ?? Environment.MachineName;
+        string guid = ReadMachineIdentity();
         Span<byte> salt = SHA256.HashData(Encoding.UTF8.GetBytes(guid)).AsSpan()[..12];
         return Rfc2898DeriveBytes.Pbkdf2(guid, salt, 1000, HashAlgorithmName.SHA256, 32);
+    }
+
+
+    private static string ReadMachineIdentity()
+    {
+        const string machineIdPath = "/etc/machine-id";
+        try
+        {
+            string machineId = File.ReadAllText(machineIdPath).Trim();
+            if (!string.IsNullOrWhiteSpace(machineId))
+            {
+                return machineId;
+            }
+        }
+        catch (IOException)
+        {
+            // Minimal/containerized systems may not expose machine-id; use the stable hostname fallback.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Keep Passport encryption available in restricted environments without suppressing other failures.
+        }
+
+        return Environment.MachineName;
     }
 
 

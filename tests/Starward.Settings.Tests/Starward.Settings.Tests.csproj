@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Dapper" Version="2.1.100" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Starward.SharpSevenZip" Version="2.0.130" />
+    <PackageReference Include="System.IO.Hashing" Version="11.0.1" />
+    <PackageReference Include="ZiggyCreatures.FusionCache" Version="2.10.0" />
+    <Compile Include="../../src/Starward/Features/Database/DatabaseService.cs" Link="Database/DatabaseService.cs" />
+    <Compile Include="../../src/Starward/Features/Database/DapperSqlMapper.cs" Link="Database/DapperSqlMapper.cs" />
+    <Compile Include="../../src/Starward/Features/Passport/WindowsDeviceFpService.cs" Link="Passport/WindowsDeviceFpService.cs" />
+    <Compile Include="../../src/Starward/Features/Overlay/RunningGame.cs" Link="Overlay/RunningGame.cs" />
+    <Compile Include="../../src/Starward/Features/Overlay/RunningGameService.cs" Link="Overlay/RunningGameService.cs" />
+    <Compile Include="../../src/Starward/Features/GameSetting/GameSettingService.cs" Link="GameSetting/GameSettingService.cs" />
+    <Compile Include="../../src/Starward/Features/GameSetting/GraphicsSettings_PCResolution_h431323223.cs" Link="GameSetting/GraphicsSettings_PCResolution_h431323223.cs" />
+    <Compile Include="../../src/Starward/AppConfig.Common.cs" Link="AppConfig.Common.cs" />
+    <Compile Include="../../src/Starward/AppConfig.Configuration.cs" Link="AppConfig.Configuration.cs" />
+    <Compile Include="../../src/Starward/AppConfig.Setting.cs" Link="AppConfig.Setting.cs" />
+    <Compile Include="../../src/Starward/Features/GameLauncher/StartGameAction.cs" Link="StartGameAction.cs" />
+    <Compile Include="../../src/Starward/Features/ViewHost/MainWindowCloseOption.cs" Link="MainWindowCloseOption.cs" />
+    <Compile Include="../../src/Starward/Helpers/Enumeration/LocalizationKeyAttribute.cs" Link="LocalizationKeyAttribute.cs" />
+    <Compile Include="../../src/Starward/Helpers/FileCache.cs" Link="FileCache.cs" />
+    <Compile Include="../../src/Starward/Helpers/DriveHelper.cs" Link="DriveHelper.cs" />
+    <ProjectReference Include="../../src/Starward.Core/Starward.Core.csproj" />
+    <ProjectReference Include="../../src/Starward.Language/Starward.Language.csproj" />
+    <ProjectReference Include="../../src/Starward.GameInstall/Starward.GameInstall.csproj" />
+    <ProjectReference Include="../../src/Starward.Setup.Core/Starward.Setup.Core.csproj" />
+  </ItemGroup>
+</Project>

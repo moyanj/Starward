@@ -7,7 +7,6 @@ using Starward.GameInstall.Service;
 using Starward.GameInstall.Sophon;
 using System.IO.Compression;
 using System.Text.Json;
-using Vanara.PInvoke;
 
 namespace Starward.GameInstall.Step;
 
@@ -123,7 +122,7 @@ internal class PreMergeStep : StepBase
         }
 
         _supportHardLink = string.Equals(Path.GetPathRoot(_context.InstallPath), Path.GetPathRoot(TargetRoot), StringComparison.OrdinalIgnoreCase)
-                           && IsNtfsOrRefs(TargetRoot);
+                           && FileSystemAdapter.SupportsHardLinks(TargetRoot);
         _logger.LogInformation("Pre-merge prepared, installed files: {installedCount}, target files: {targetCount}, hardlink: {hardlink}.", _installedItems.Count, _targetItems.Count, _supportHardLink);
     }
 
@@ -242,7 +241,7 @@ internal class PreMergeStep : StepBase
             DeleteFileForce(targetFile);
 
             bool readOnly = File.GetAttributes(sourceFile).HasFlag(FileAttributes.ReadOnly);
-            if (_supportHardLink && !readOnly && Kernel32.CreateHardLink(targetFile, sourceFile))
+            if (_supportHardLink && !readOnly && FileSystemAdapter.CreateHardLink(targetFile, sourceFile))
             {
                 _context.AddStorageBytes(item.ChunkFile.Size);
                 _context.AddHardLinkBytes(item.ChunkFile.Size);
@@ -716,7 +715,7 @@ internal class PreMergeStep : StepBase
                 CreateDirectoryForFile(targetFile);
                 DeleteFileForce(targetFile);
                 bool readOnly = File.GetAttributes(sourceFile).HasFlag(FileAttributes.ReadOnly);
-                if (_supportHardLink && !readOnly && Kernel32.CreateHardLink(targetFile, sourceFile))
+                if (_supportHardLink && !readOnly && FileSystemAdapter.CreateHardLink(targetFile, sourceFile))
                 {
                     continue;
                 }
@@ -852,20 +851,6 @@ internal class PreMergeStep : StepBase
             File.SetAttributes(file, FileAttributes.Normal);
         }
         Directory.Delete(path, true);
-    }
-
-
-
-    private static bool IsNtfsOrRefs(string path)
-    {
-        try
-        {
-            return new DriveInfo(Path.GetPathRoot(path)!).DriveFormat is "NTFS" or "ReFS";
-        }
-        catch
-        {
-            return false;
-        }
     }
 
 

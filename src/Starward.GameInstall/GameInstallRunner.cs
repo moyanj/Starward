@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
@@ -7,7 +7,6 @@ using Starward.GameInstall.Model;
 using Starward.GameInstall.Service;
 using Starward.GameInstall.Step;
 using System.Collections.Concurrent;
-using Vanara.PInvoke;
 
 namespace Starward.GameInstall;
 
@@ -442,7 +441,7 @@ public class GameInstallRunner
         Directory.CreateDirectory(screenshotBackupPath);
 
         bool canHardLink = false;
-        if (Path.GetPathRoot(screenshotPath) == Path.GetPathRoot(screenshotBackupPath) && new DriveInfo(screenshotBackupPath).DriveFormat is "NTFS" or "ReFS")
+        if (Path.GetPathRoot(screenshotPath) == Path.GetPathRoot(screenshotBackupPath) && FileSystemAdapter.SupportsHardLinks(screenshotBackupPath))
         {
             canHardLink = true;
         }
@@ -456,7 +455,7 @@ public class GameInstallRunner
                 bool result = false;
                 if (canHardLink)
                 {
-                    result = Kernel32.CreateHardLink(target, file);
+                    result = FileSystemAdapter.CreateHardLink(target, file);
                 }
                 if (!result)
                 {

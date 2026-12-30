@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -84,6 +84,7 @@ public sealed partial class BBSWebBridgeWindow : WindowBase
 
     private void CenterInScreen()
     {
+#if WINDOWS
         Microsoft.UI.WindowId windowId = MainWindowId.Value == 0 ? AppWindow.Id : MainWindowId;
         RectInt32 workArea = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Nearest).WorkArea;
         int h = (int)(workArea.Height * 0.95);
@@ -95,7 +96,13 @@ public sealed partial class BBSWebBridgeWindow : WindowBase
         }
         int x = workArea.X + (workArea.Width - w) / 2;
         int y = workArea.Y + (workArea.Height - h) / 2;
-        AppWindow.MoveAndResize(new RectInt32(x, y, w, h));
+        AppWindow.MoveAndResize(new RectInt32 { X = x, Y = y, Width = w, Height = h });
+#else
+        // Uno's Linux compositor owns monitor placement and does not implement
+        // DisplayArea.GetFromWindowId/MoveAndResize. Keep the original 16:9
+        // toolbox shape while delegating centering to the platform window.
+        base.CenterInScreen(900, 600);
+#endif
     }
 
 

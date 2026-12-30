@@ -1,10 +1,10 @@
-﻿using Microsoft.UI.Input;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using System.Runtime.CompilerServices;
 
 namespace Starward.Helpers;
 
-public class PointerCursor : DependencyObject
+public partial class PointerCursor : DependencyObject
 {
     public static readonly DependencyProperty CursorShapeProperty =
         DependencyProperty.RegisterAttached("CursorShape", typeof(InputSystemCursorShape), typeof(PointerCursor), new PropertyMetadata(default));

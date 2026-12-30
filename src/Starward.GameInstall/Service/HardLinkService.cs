@@ -1,8 +1,5 @@
-﻿using Dapper;
+using Dapper;
 using Starward.Core.HoYoPlay;
-using System.Buffers.Binary;
-using System.Runtime.InteropServices;
-using Vanara.PInvoke;
 
 namespace Starward.GameInstall.Service;
 
@@ -19,7 +16,7 @@ public static class HardLinkService
                 return false;
             }
             path = Path.GetFullPath(path);
-            if (new DriveInfo(path).DriveFormat is not "NTFS" and not "ReFS")
+            if (!FileSystemAdapter.SupportsHardLinks(path))
             {
                 return false;
             }
@@ -65,7 +62,7 @@ public static class HardLinkService
         {
             File.Delete(link);
         }
-        if (Kernel32.CreateHardLink(link, pathToTarget))
+        if (FileSystemAdapter.CreateHardLink(link, pathToTarget))
         {
             File.Move(link, path, true);
             return true;
@@ -83,10 +80,11 @@ public static class HardLinkService
         item.Size = info.Length;
         item.LastWriteTime = info.LastWriteTime.ToFileTimeUtc();
         item.MD5 = await HashService.GetFileMD5Async(item.Path, cancellation).ConfigureAwait(false);
-        using var handle = File.OpenHandle(item.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        var id = Kernel32.GetFileInformationByHandleEx<Kernel32.FILE_ID_INFO>(handle, Kernel32.FILE_INFO_BY_HANDLE_CLASS.FileIdInfo);
-        item.VolumeSerialNumber = id.VolumeSerialNumber;
-        item.FileId = id.FileId;
+        if (FileSystemAdapter.TryGetFileIdentity(item.Path, out ulong volumeId, out FileSystemAdapter.FileIdentity fileId))
+        {
+            item.VolumeSerialNumber = volumeId;
+            item.FileId = fileId;
+        }
         InsertGameFileItem(item);
     }
 
@@ -110,12 +108,13 @@ public static class HardLinkService
                     MD5 = md5,
                     LastWriteTime = info.LastWriteTime.ToFileTimeUtc(),
                 };
-                if (new DriveInfo(path).DriveFormat is "NTFS" or "ReFS")
+                if (FileSystemAdapter.SupportsHardLinks(path))
                 {
-                    using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    var id = Kernel32.GetFileInformationByHandleEx<Kernel32.FILE_ID_INFO>(handle, Kernel32.FILE_INFO_BY_HANDLE_CLASS.FileIdInfo);
-                    item.VolumeSerialNumber = id.VolumeSerialNumber;
-                    item.FileId = id.FileId;
+                    if (FileSystemAdapter.TryGetFileIdentity(path, out ulong volumeId, out FileSystemAdapter.FileIdentity fileId))
+                    {
+                        item.VolumeSerialNumber = volumeId;
+                        item.FileId = fileId;
+                    }
                 }
                 InsertGameFileItem(item);
             }
@@ -201,22 +200,10 @@ public class GameFileItem
 
     public long FileIdHigh { get; set; }
 
-    public Kernel32.FILE_ID_128 FileId
+    public FileSystemAdapter.FileIdentity FileId
     {
-        get
-        {
-            Kernel32.FILE_ID_128 id = new();
-            Span<byte> span = MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref id, 1));
-            BinaryPrimitives.WriteInt64LittleEndian(span[..8], FileIdLow);
-            BinaryPrimitives.WriteInt64LittleEndian(span[8..], FileIdHigh);
-            return id;
-        }
-        set
-        {
-            ReadOnlySpan<byte> span = MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref value, 1));
-            FileIdLow = BinaryPrimitives.ReadInt64LittleEndian(span[..8]);
-            FileIdHigh = BinaryPrimitives.ReadInt64LittleEndian(span[8..]);
-        }
+        get => new(FileIdLow, FileIdHigh);
+        set { FileIdLow = value.Low; FileIdHigh = value.High; }
     }
 
     public long Size { get; set; }

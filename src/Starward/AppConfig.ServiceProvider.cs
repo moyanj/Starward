@@ -1,11 +1,10 @@
-﻿using Microsoft.Data.Sqlite;
+using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Serilog;
-using Starward.Core.DeviceFp;
 using Starward.Core.Gacha.Genshin;
 using Starward.Core.Gacha.StarRail;
 using Starward.Core.Gacha.ZZZ;
+using Starward.Core.DeviceFp;
 using Starward.Core.GameNotice;
 using Starward.Core.GameRecord.BH3;
 using Starward.Core.GameRecord.Genshin;
@@ -15,11 +14,6 @@ using Starward.Core.GameRecord.ZZZ;
 using Starward.Core.HoYoPlay;
 using Starward.Core.Passport;
 using Starward.Core.SelfQuery;
-using Starward.Features.Background;
-using Starward.Features.Database;
-using Starward.Features.Gacha;
-using Starward.Features.Gacha.UIGF;
-using Starward.Features.GameAccount;
 using Starward.Features.GameInstall;
 using Starward.Features.GameLauncher;
 using Starward.Features.GameRecord;
@@ -28,204 +22,109 @@ using Starward.Features.GameRecord.Genshin;
 using Starward.Features.GameRecord.Planet;
 using Starward.Features.GameRecord.StarRail;
 using Starward.Features.GameRecord.ZZZ;
+using Starward.Features.Gacha;
+using Starward.Features.Gacha.UIGF;
+using Starward.Features.Background;
 using Starward.Features.Passport;
 using Starward.Features.PlayTime;
-using Starward.Features.Screenshot;
 using Starward.Features.SelfQuery;
 using Starward.Features.Update;
-using Starward.Features.Widget;
 using Starward.GameInstall;
 using Starward.GameInstall.HotUpdate;
 using Starward.Setup.Core;
-using System;
-using System.IO;
-using System.Net;
-using System.Net.Http;
 using ZiggyCreatures.Caching.Fusion;
-using ZiggyCreatures.Caching.Fusion.Serialization.SystemTextJson;
 
 namespace Starward;
 
+/// <summary>Linux service graph for the upstream UI; Windows-only registrations stay excluded.</summary>
 public static partial class AppConfig
 {
+    private static readonly object ServiceProviderLock = new();
+    private static IServiceProvider? _serviceProvider;
 
-    private static IServiceProvider _serviceProvider;
-
-
-    private static void BuildServiceProvider()
+    public static void InitializeLinuxServices()
     {
-        if (_serviceProvider == null)
+        if (_serviceProvider is not null) return;
+
+        lock (ServiceProviderLock)
         {
-            var logFolder = Path.Combine(CacheFolder, "log");
-            Directory.CreateDirectory(logFolder);
-            LogFile = Path.Combine(logFolder, $"Starward_{DateTime.Now:yyMMdd}.log");
-            Log.Logger = new LoggerConfiguration().WriteTo.File(path: LogFile, shared: true, outputTemplate: $$"""[{Timestamp:HH:mm:ss.fff}] [{Level:u4}] [{{Path.GetFileName(Environment.ProcessPath)}} ({{Environment.ProcessId}})] {SourceContext} {ExtraContext}{NewLine}{Message}{NewLine}{Exception}{NewLine}""")
-                                                  .Enrich.FromLogContext()
-                                                  .MinimumLevel.Override("ZiggyCreatures.Caching.Fusion", Serilog.Events.LogEventLevel.Error)
-                                                  .CreateLogger();
-            Log.Information($"Welcome to Starward v{AppVersion}\r\nSystem: {Environment.OSVersion}\r\nCommand Line: {Environment.CommandLine}");
+            if (_serviceProvider is not null) return;
 
+            var services = new ServiceCollection();
+            services.AddLogging(logging => logging.AddConsole());
+            services.AddHttpClient().ConfigureHttpClientDefaults(builder =>
+                builder.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+                {
+                    AutomaticDecompression = DecompressionMethods.All,
+                    EnableMultipleHttp2Connections = true,
+                    EnableMultipleHttp3Connections = true,
+                    PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+                }));
+            services.AddTransient<HttpClient>(provider => provider.GetRequiredService<IHttpClientFactory>().CreateClient());
+            services.AddMemoryCache();
+            services.AddFusionCache();
 
-            var sc = new ServiceCollection();
+            services.AddSingleton<DeviceFpClient>();
+            services.AddSingleton<WindowsDeviceFpService>();
+            services.AddSingleton<PassportClient>();
+            services.AddSingleton<PassportService>();
+            services.AddSingleton<HoYoPlayClient>();
+            services.AddSingleton<HoYoPlayService>();
+            services.AddSingleton<GameNoticeClient>();
+             services.AddSingleton<GameNoticeService>();
+             services.AddSingleton<GameLauncherService>();
+             services.AddSingleton<PlayTimeRecordService>();
+             services.AddSingleton<PlayTimeStatsService>();
+             services.AddSingleton<GameInstallService>();
+             services.AddSingleton<GameConfigService>();
+             services.AddSingleton<GameResourceService>();
+             services.AddSingleton<GameRecordRoleService>();
+             services.AddSingleton<GameRecordBH3Service>();
+             services.AddSingleton<GameRecordGenshinService>();
+             services.AddSingleton<GameRecordStarRailService>();
+             services.AddSingleton<GameRecordZZZService>();
+             services.AddSingleton<GameRecordPlanetService>();
+             services.AddSingleton<GenshinGachaService>();
+             services.AddSingleton<StarRailGachaService>();
+             services.AddSingleton<ZZZGachaService>();
+             services.AddSingleton<UIGFGachaService>();
+             services.AddSingleton<GenshinBeyondGachaClient>();
+             services.AddSingleton<GenshinBeyondGachaService>();
+             services.AddSingleton<SelfQueryService>();
+             services.AddSingleton<GenshinGachaClient>();
+             services.AddSingleton<StarRailGachaClient>();
+             services.AddSingleton<ZZZGachaClient>();
+             services.AddSingleton<HyperionBH3Client>();
+             services.AddSingleton<HoyolabBH3Client>();
+             services.AddSingleton<HyperionGenshinClient>();
+             services.AddSingleton<HoyolabGenshinClient>();
+             services.AddSingleton<HyperionStarRailClient>();
+             services.AddSingleton<HoyolabStarRailClient>();
+             services.AddSingleton<HyperionZZZClient>();
+             services.AddSingleton<HoyolabZZZClient>();
+             services.AddSingleton<HyperionPlanetClient>();
+             services.AddSingleton<HoyolabPlanetClient>();
+             services.AddSingleton<BackgroundService>();
+            services.AddHttpClient<ReleaseClient>();
+            services.AddSingleton<SetupService>();
+            services.AddTransient<UpdateService>();
+             services.AddHttpClient<LogUploadClient>();
+             services.AddSingleton<GenshinDispatchClient>();
+             services.AddSingleton<GenshinHotUpdateService>();
 
-            ConfigServiceCollection(sc);
-
-            _serviceProvider = sc.BuildServiceProvider();
+            _serviceProvider = services.BuildServiceProvider(validateScopes: true);
         }
     }
 
-
-    public static void ConfigServiceCollection(IServiceCollection sc)
-    {
-        sc.AddLogging(c => c.AddSerilog(Log.Logger));
-        sc.AddHttpClient().ConfigureHttpClientDefaults(ConfigDefaultHttpClient);
-
-        sc.AddMemoryCache();
-        sc.AddFusionCache().WithDistributedCache(new SqliteCache(), new FusionCacheSystemTextJsonSerializer())
-                           .WithDefaultEntryOptions(op =>
-                           {
-                               op.Duration = TimeSpan.FromMinutes(5);
-                               op.EagerRefreshThreshold = 0.1f;
-                               op.IsFailSafeEnabled = true;
-                               op.FailSafeMaxDuration = TimeSpan.FromDays(90);
-                               op.FailSafeThrottleDuration = TimeSpan.FromSeconds(10);
-                               op.AllowStaleOnReadOnly = true;
-                               op.FactorySoftTimeout = TimeSpan.FromSeconds(5);
-                           });
-
-        sc.AddSingleton<HoYoPlayService>();
-        sc.AddSingleton<HoYoPlayClient>();
-        sc.AddSingleton<HoYoPlayBetaClient>();
-        sc.AddSingleton<GameNoticeClient>();
-        sc.AddSingleton<BackgroundService>();
-        sc.AddSingleton<GameLauncherService>();
-        sc.AddSingleton<PlayTimeRecordService>();
-        sc.AddSingleton<PlayTimeStatsService>();
-        sc.AddSingleton<GameNoticeService>();
-        sc.AddSingleton<SetupService>();
-
-        sc.AddSingleton<GenshinGachaClient>();
-        sc.AddSingleton<StarRailGachaClient>();
-        sc.AddSingleton<ZZZGachaClient>();
-        sc.AddSingleton<GenshinGachaService>();
-        sc.AddSingleton<StarRailGachaService>();
-        sc.AddSingleton<ZZZGachaService>();
-        sc.AddSingleton<UIGFGachaService>();
-        sc.AddSingleton<GenshinBeyondGachaClient>();
-        sc.AddSingleton<GenshinBeyondGachaService>();
-
-        sc.AddSingleton<DeviceFpClient>();
-        sc.AddSingleton<HyperionBH3Client>();
-        sc.AddSingleton<HoyolabBH3Client>();
-        sc.AddSingleton<HyperionGenshinClient>();
-        sc.AddSingleton<HoyolabGenshinClient>();
-        sc.AddSingleton<HyperionStarRailClient>();
-        sc.AddSingleton<HoyolabStarRailClient>();
-        sc.AddSingleton<HyperionZZZClient>();
-        sc.AddSingleton<HoyolabZZZClient>();
-        sc.AddSingleton<HyperionPlanetClient>();
-        sc.AddSingleton<HoyolabPlanetClient>();
-        sc.AddSingleton<GameRecordRoleService>();
-        sc.AddSingleton<GameRecordBH3Service>();
-        sc.AddSingleton<GameRecordGenshinService>();
-        sc.AddSingleton<GameRecordStarRailService>();
-        sc.AddSingleton<GameRecordZZZService>();
-        sc.AddSingleton<GameRecordPlanetService>();
-        sc.AddSingleton<WindowsDeviceFpService>();
-        sc.AddSingleton<PassportClient>();
-        sc.AddSingleton<PassportService>();
-
-        sc.AddSingleton<SelfQueryClient>();
-        sc.AddSingleton<SelfQueryService>();
-
-        sc.AddHttpClient<ReleaseClient>().ConfigStarwardHttpClient();
-        sc.AddTransient<UpdateService>();
-
-        sc.AddSingleton<GameInstallService>();
-        sc.AddSingleton<GameResourceService>();
-        sc.AddSingleton<GameConfigService>();
-        sc.AddSingleton<GenshinDispatchClient>();
-        sc.AddSingleton<GenshinHotUpdateService>();
-
-        sc.AddSingleton<GameAccountService>();
-
-        sc.AddSingleton<WidgetDataService>();
-
-        sc.AddSingleton<ScreenCaptureService>();
-
-        sc.AddHttpClient<LogUploadClient>().ConfigStarwardHttpClient();
-    }
-
-
-
-
-
     public static T GetService<T>() where T : class
     {
-        BuildServiceProvider();
-        return _serviceProvider.GetRequiredService<T>();
+        InitializeLinuxServices();
+        return _serviceProvider!.GetRequiredService<T>();
     }
 
     public static ILogger<T> GetLogger<T>() where T : class
     {
-        BuildServiceProvider();
-        return _serviceProvider.GetRequiredService<ILogger<T>>();
+        InitializeLinuxServices();
+        return _serviceProvider!.GetRequiredService<ILogger<T>>();
     }
-
-    public static SqliteConnection CreateDatabaseConnection()
-    {
-        return DatabaseService.CreateConnection();
-    }
-
-
-    private static void ConfigDefaultHttpClient(this IHttpClientBuilder builder)
-    {
-        builder.RemoveAllLoggers();
-        builder.ConfigureHttpClient(client =>
-        {
-            client.DefaultRequestHeaders.Clear();
-#if DEBUG
-            client.DefaultRequestHeaders.Add("User-Agent", $"Starward.Debug/{AppVersion}");
-#else
-            client.DefaultRequestHeaders.Add("User-Agent", $"Starward/{AppVersion}");
-#endif
-            client.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrHigher;
-        });
-        builder.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-        {
-            AutomaticDecompression = DecompressionMethods.All,
-            EnableMultipleHttp2Connections = true,
-            EnableMultipleHttp3Connections = true,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
-        });
-    }
-
-
-    private static void ConfigStarwardHttpClient(this IHttpClientBuilder builder)
-    {
-        builder.RemoveAllLoggers();
-        builder.ConfigureHttpClient(client =>
-        {
-            client.DefaultRequestHeaders.Clear();
-#if DEBUG
-            client.DefaultRequestHeaders.Add("User-Agent", $"Starward.Debug/{AppVersion}");
-#else
-            client.DefaultRequestHeaders.Add("User-Agent", $"Starward/{AppVersion}");
-#endif
-            client.DefaultRequestHeaders.Add("X-Sw-Device-Id", DeviceId.ToString());
-            client.DefaultRequestHeaders.Add("X-Sw-Session-Id", SessionId.ToString());
-            client.DefaultRequestHeaders.Add("X-Sw-App-Version", AppVersion);
-            client.DefaultRequestHeaders.Add("X-Sw-App-Type", "Desktop");
-            client.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrHigher;
-        });
-        builder.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-        {
-            AutomaticDecompression = DecompressionMethods.All,
-            EnableMultipleHttp2Connections = true,
-            EnableMultipleHttp3Connections = true,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
-        });
-    }
-
-
 }

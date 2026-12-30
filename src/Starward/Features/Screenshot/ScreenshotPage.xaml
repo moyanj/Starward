@@ -92,10 +92,7 @@
             </GridView.ItemContainerStyle>
             <GridView.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <ItemsWrapGrid AreStickyGroupHeadersEnabled="True"
-                                   ItemHeight="128"
-                                   ItemWidth="218"
-                                   Orientation="Horizontal" />
+                    <sc:ScreenshotItemsPanel />
                 </ItemsPanelTemplate>
             </GridView.ItemsPanel>
             <GridView.ItemTemplate>

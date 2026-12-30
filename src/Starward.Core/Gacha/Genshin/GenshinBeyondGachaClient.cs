@@ -27,7 +27,13 @@ public class GenshinBeyondGachaClient
 
     public GenshinBeyondGachaClient(HttpClient? httpClient = null)
     {
-        _httpClient = httpClient ?? new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All })
+        _httpClient = httpClient ?? new HttpClient(new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.All,
+            EnableMultipleHttp2Connections = true,
+            EnableMultipleHttp3Connections = true,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+        })
         {
             DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrHigher
         };

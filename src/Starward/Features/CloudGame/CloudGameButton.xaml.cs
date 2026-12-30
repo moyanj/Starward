@@ -3,7 +3,9 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Controls;
+#if WINDOWS
 using Microsoft.Win32;
+#endif
 using Starward.Core;
 using Starward.Core.HoYoPlay;
 using Starward.Features.GameLauncher;
@@ -50,6 +52,14 @@ public sealed partial class CloudGameButton : UserControl
     {
         try
         {
+#if !WINDOWS
+            // The upstream cloud-launcher discovery is Windows-Uninstall-registry based.
+            // Do not probe a foreign registry on Linux; the flyout remains available for
+            // the shared UI, while discovery is explicitly unavailable until a Linux
+            // cloud-launcher registration contract is implemented.
+            _logger.LogInformation("Cloud game discovery is not available on Linux for {GameBiz}.", CurrentGameId?.GameBiz);
+            return;
+#else
             string key = "";
             RunningProcessInfo = null;
             if (CurrentGameId?.GameBiz == GameBiz.hk4e_cn)
@@ -101,6 +111,7 @@ public sealed partial class CloudGameButton : UserControl
                     }
                 }
             }
+#endif
         }
         catch (Exception ex)
         {

@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
@@ -13,7 +13,6 @@ using Starward.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Vanara.PInvoke;
 using Windows.System;
 
 
@@ -97,7 +96,7 @@ public sealed partial class GameBannerAndPost : UserControl
 
     private async void OnGameNoticeWindowClosed(object _, GameNoticeWindowClosedMessage message)
     {
-        User32.SetForegroundWindow(XamlRoot.GetWindowHandle());
+        MainWindow.Current?.Activate();
         await UpdateGameNoticeAlertAsync();
     }
 
@@ -310,7 +309,7 @@ public sealed partial class GameBannerAndPost : UserControl
             new GameNoticeWindow
             {
                 CurrentGameBiz = CurrentGameId.GameBiz,
-                ParentWindowHandle = (nint)this.XamlRoot.ContentIslandEnvironment.AppWindowId.Value
+                ParentWindowId = MainWindow.Current?.AppWindow.Id ?? default
             }.Activate();
         }
         catch { }

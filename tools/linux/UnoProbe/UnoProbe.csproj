@@ -1,0 +1,47 @@
+<Project Sdk="Uno.Sdk/6.7.59">
+  <PropertyGroup>
+    <TargetFramework>net11.0-desktop</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UnoSingleProject>true</UnoSingleProject>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefineConstants Condition="'$(HomeAudit)' == 'BannerProbe'">$(DefineConstants);BANNER_PROBE</DefineConstants>
+    <DefineConstants Condition="'$(HomeAudit)' == 'MainViewProbe'">$(DefineConstants);MAINVIEW_PROBE</DefineConstants>
+    <DefineConstants Condition="'$(HomeAudit)' == 'WebViewProbe'">$(DefineConstants);WEBVIEW_PROBE</DefineConstants>
+    <UnoFeatures Condition="'$(HomeAudit)' == 'WebViewProbe'">$(UnoFeatures);WebView</UnoFeatures>
+    <!-- Uno.DefaultItems.targets 在项目末尾才自动加入 XAML，此处 Page Remove 不生效。 -->
+    <DefaultItemExcludes Condition="'$(HomeAudit)' != 'MainViewProbe'">$(DefaultItemExcludes);Features/GameSelector/NoAnimationImageExStyle.xaml</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.WinUI.Animations" Version="8.2.251219" />
+    <PackageReference Include="CommunityToolkit.WinUI.Behaviors" Version="8.2.251219" />
+    <PackageReference Include="Starward.Assets" Version="0.7.2" />
+    <!-- 为 Skia 提供无空格的图标字体路径，仍使用上游资源包。 -->
+    <Content Update="$(NuGetPackageRoot)/starward.assets/*/contentFiles/any/any/Assets/Font/Segoe Fluent Icons.ttf"
+             TargetPath="Assets/Font/SegoeFluentIcons.ttf" Link="Assets/Font/SegoeFluentIcons.ttf" />
+    <ProjectReference Include="../../../src/Starward.Language/Starward.Language.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <Using Include="Starward.Language" />
+    <ProjectReference Include="../../../src/Starward.Core/Starward.Core.csproj" />
+    <Compile Include="../../../src/Starward/Features/GameLauncher/GamePostGroup.cs" />
+    <!-- SDK 默认编译本地所有 .cs。替身不能泄漏进按钮或未适配对照构建。 -->
+    <Compile Remove="BannerProbe.cs" Condition="'$(HomeAudit)' != 'BannerProbe' And '$(HomeAudit)' != 'MainViewProbe'" />
+    <Compile Remove="WebViewProbe.cs" Condition="'$(HomeAudit)' != 'WebViewProbe'" />
+    <Compile Remove="MainViewProbe.cs;LauncherProbe.cs" Condition="'$(HomeAudit)' != 'MainViewProbe'" />
+    <Compile Remove="PointerCursorProbe.cs" Condition="'$(HomeAudit)' != 'Banner' And '$(HomeAudit)' != 'Home'" />
+    <!-- 仅验证展示层的进度模型。这个程序集仍以 Windows 为目标，不能执行安装操作。 -->
+    <Reference Include="Starward.GameInstall" HintPath="../../../src/Starward.GameInstall/bin/$(Configuration)/net11.0-windows/Starward.GameInstall.dll" />
+    <Compile Include="../../../src/Starward/Features/GameInstall/GameInstallProgressDisplay.cs" />
+    <Compile Include="../../../src/Starward/Features/GameInstall/PreDownloadButton.xaml.cs" />
+    <Page Include="../../../src/Starward/Features/GameInstall/PreDownloadButton.xaml" Link="PreDownloadButton.xaml" />
+    <Compile Include="../../../src/Starward/Converters/BoolToVisibilityConverter.cs" />
+    <Compile Include="../../../src/Starward/Converters/BoolReversedConverter.cs" />
+    <Compile Include="../../../src/Starward/Converters/ObjectToVisibilityConverter.cs" />
+    <Compile Include="../../../src/Starward/Features/GameLauncher/GameState.cs" />
+    <Compile Include="../../../src/Starward/Features/GameLauncher/StartGameButton.xaml.cs" />
+    <Page Include="../../../src/Starward/Features/GameLauncher/StartGameButton.xaml" Link="StartGameButton.xaml" />
+    <Page Include="../../../src/Starward/Features/GameLauncher/GameButtonStyle.xaml" Link="GameButtonStyle.xaml" />
+    <Page Include="../../../src/Starward/Features/GameLauncher/CompactCheckBoxStyle.xaml" Link="CompactCheckBoxStyle.xaml" />
+  </ItemGroup>
+  <Import Project="HomeAudit.targets" Condition="'$(HomeAudit)' == 'Home' Or '$(HomeAudit)' == 'Banner' Or '$(HomeAudit)' == 'BannerProbe' Or '$(HomeAudit)' == 'MainViewProbe'" />
+</Project>

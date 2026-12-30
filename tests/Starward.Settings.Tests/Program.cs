@@ -1,0 +1,103 @@
+using Dapper;
+using Starward;
+using Starward.Features.Database;
+using Starward.Features.Passport;
+using Starward.Features.Overlay;
+using Starward.Features.GameSetting;
+using Starward.Core;
+using Starward.Core.DeviceFp;
+using Starward.GameInstall;
+using System.Diagnostics;
+using System.Globalization;
+
+string root = Path.Combine(Path.GetTempPath(), "starward-settings-test-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(root);
+try
+{
+    AppConfig.UserDataFolder = root;
+    DatabaseService.SetDatabase(root);
+
+    bool defaultPreview = AppConfig.EnablePreviewRelease;
+    AppConfig.EnablePreviewRelease = !defaultPreview;
+    if (AppConfig.EnablePreviewRelease != !defaultPreview)
+        throw new InvalidOperationException("Boolean setting round-trip failed.");
+
+    const string expectedVersion = "11.0.42-preview.3";
+    AppConfig.IgnoreVersion = expectedVersion;
+    if (AppConfig.IgnoreVersion != expectedVersion)
+        throw new InvalidOperationException("String setting round-trip failed.");
+
+    const string gameId = "hk4e_global";
+    const string specificVersion = "9.9.1";
+    AppConfig.SetValue(specificVersion, "RuntimeTest", gameId);
+    if (AppConfig.GetValue<string>(null, "RuntimeTest", gameId) != specificVersion)
+        throw new InvalidOperationException("Per-game setting round-trip failed.");
+
+    AppConfig.ClearCache();
+    if (AppConfig.EnablePreviewRelease != !defaultPreview || AppConfig.IgnoreVersion != expectedVersion ||
+        AppConfig.GetValue<string>(null, "RuntimeTest", gameId) != specificVersion)
+        throw new InvalidOperationException("Settings did not persist after cache reset.");
+
+    var deviceFp = new WindowsDeviceFpService(new DeviceFpClient());
+    var request = deviceFp.CreateRequest(new DeviceExtListResult
+    {
+        ExtList = ["deviceUID", "cpuCores", "osVersion", "addressMAC", "unknownField"],
+    });
+    var repeatedRequest = deviceFp.CreateRequest(new DeviceExtListResult { ExtList = ["deviceUID"] });
+    if (request.Platform != "3" || request.DeviceId != repeatedRequest.DeviceId || request.SeedId != repeatedRequest.SeedId ||
+        request.SeedTime != repeatedRequest.SeedTime || request.ExtFields.Contains("unknownField", StringComparison.Ordinal) is false ||
+        request.DeviceFp.Length != 10 || request.DeviceFp.Any(character => !char.IsAsciiDigit(character)) ||
+        deviceFp.GetDeviceId() != request.DeviceId || deviceFp.GetDeviceFp().Length != 10)
+        throw new InvalidOperationException("Linux device fingerprint request identity or ext fields were invalid.");
+
+    if (OperatingSystem.IsLinux())
+    {
+        var expectedResolution = new GraphicsSettings_PCResolution_h431323223
+        {
+            Width = 1920,
+            Height = 1080,
+            IsFullScreen = false,
+        };
+        GameSettingService.SetGameResolutionSetting(new GameBiz(GameBiz.hk4e_global), expectedResolution);
+        var restoredResolution = GameSettingService.GetGameResolutionSetting(new GameBiz(GameBiz.hk4e_global));
+        if (restoredResolution?.Width != 1920 || restoredResolution.Height != 1080 || restoredResolution.IsFullScreen)
+            throw new InvalidOperationException("Linux game-setting JSON resolution round-trip failed.");
+
+        string hardLinkDirectory = Path.Combine(root, "hard-links");
+        Directory.CreateDirectory(hardLinkDirectory);
+        string firstPath = Path.Combine(hardLinkDirectory, "first.bin");
+        string secondPath = Path.Combine(hardLinkDirectory, "second.bin");
+        await File.WriteAllBytesAsync(firstPath, [1, 2, 3, 4]);
+        if (!FileSystemAdapter.CreateHardLink(secondPath, firstPath) ||
+            !FileSystemAdapter.TryGetFileIdentity(firstPath, out ulong firstVolume, out long firstLow, out long firstHigh) ||
+            !FileSystemAdapter.TryGetFileIdentity(secondPath, out ulong secondVolume, out long secondLow, out long secondHigh) ||
+            firstVolume == 0 || firstVolume != secondVolume || firstLow != secondLow || firstHigh != secondHigh)
+            throw new InvalidOperationException("Linux hard-link file identity was not stable across aliases.");
+    }
+
+    using (Process gameProcess = Process.Start(new ProcessStartInfo("sleep", "0.2") { UseShellExecute = false })
+        ?? throw new InvalidOperationException("Could not start the process-lifecycle test child."))
+    {
+        RunningGameService.AddRuninngGame(new GameBiz(GameBiz.hk4e_global), gameProcess);
+        if (RunningGameService.GetRunningGameCount() != 1)
+            throw new InvalidOperationException("Linux running-game service did not register a live process.");
+
+        await gameProcess.WaitForExitAsync();
+        if (RunningGameService.GetRunningGameCount() != 0)
+            throw new InvalidOperationException("Linux running-game service retained an exited process.");
+    }
+
+    using var connection = DatabaseService.CreateConnection();
+    int schemaVersion = connection.QuerySingle<int>("PRAGMA USER_VERSION;");
+    int settingCount = connection.QuerySingle<int>("SELECT COUNT(*) FROM Setting;");
+    if (schemaVersion != 24 || settingCount != 6)
+        throw new InvalidOperationException($"Unexpected database verification: schema={schemaVersion}, settings={settingCount}.");
+
+    Console.WriteLine($"PASS: upstream AppConfig SQLite settings, Linux device-fingerprint request, and game-process lifecycle; schema={schemaVersion}, rows={settingCount}, stable identity, ext fields, live process registration/exit cleanup, global/per-game round-trip, cache reset.");
+}
+finally
+{
+    AppConfig.ClearCache();
+    AppConfig.UserDataFolder = string.Empty;
+    Directory.Delete(root, recursive: true);
+}

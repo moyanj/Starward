@@ -23,13 +23,18 @@
                         Orientation="Horizontal"
                         Spacing="20">
                 <TextBlock FontSize="20" Text="{x:Bind lang:Lang.SettingPage_ControllerEnhancement, Mode=OneTime}" />
-                <ToggleSwitch Margin="0,-4,0,-4"
-                              IsOn="{x:Bind EnableGamepadController, Mode=TwoWay}"
+                 <ToggleSwitch Margin="0,-4,0,-4"
+                               IsEnabled="False"
+                               IsOn="{x:Bind EnableGamepadController, Mode=TwoWay}"
                               OffContent="{x:Bind lang:Lang.Common_Disabled, Mode=OneTime}"
                               OnContent="{x:Bind lang:Lang.Common_Enabled, Mode=OneTime}" />
             </StackPanel>
 
             <!--  仅适配 Xbox 协议手柄，不能保证其他类型手柄的使用体验。  -->
+            <TextBlock Margin="0,8,0,0"
+                       Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                       Text="Linux gamepad enhancement is not implemented; settings below are read-only."
+                       TextWrapping="Wrap" />
             <TextBlock Margin="0,8,0,0"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                        Text="{x:Bind lang:Lang.GamepadControlSetting_OnlySupportXboxControllerProtocol, Mode=OneTime}"

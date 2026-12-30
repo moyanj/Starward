@@ -1,6 +1,7 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
+using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
@@ -49,7 +50,9 @@ public class PinnedGameIcon : ObservableObject
 
     public void UpdateInfo(GameInfo gameInfo)
     {
-        GameIcon = _gameIcons.GetValueOrDefault(gameInfo.GameBiz.Game) ?? gameInfo.Display.Icon.Url;
+        GameIcon = OperatingSystem.IsLinux()
+            ? gameInfo.Display.Icon.Url
+            : _gameIcons.GetValueOrDefault(gameInfo.GameBiz.Game) ?? gameInfo.Display.Icon.Url;
         GameName = gameInfo.Display.Name;
     }
 

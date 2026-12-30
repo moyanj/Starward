@@ -38,8 +38,13 @@ internal class CutsceneManageStep : ChunkStepBase
             StringBuilder sb = new();
             foreach (string item in _context.CutsceneBlockList)
             {
-                sb.AppendLine($$"""{"fileName": "{{item}}"}""");
-                string file = Path.Combine(_context.InstallPath, item);
+                if (!CutscenePathHelper.TryResolve(_context.InstallPath, item, out string normalizedItem, out string file))
+                {
+                    _logger.LogWarning("Ignore unsafe cutscene block-list path {Path}.", item);
+                    continue;
+                }
+
+                sb.AppendLine($$"""{"fileName": "{{normalizedItem}}"}""");
                 if (File.Exists(file))
                 {
                     File.Delete(file);

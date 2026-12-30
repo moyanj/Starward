@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -18,7 +18,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
+#if WINDOWS
 using Windows.System;
+#else
+using System.Diagnostics;
+#endif
 
 
 namespace Starward.Features.Screenshot;
@@ -179,6 +183,7 @@ public sealed partial class ScreenshotPage : PageBase
                     }
                     if (ScreenshotHelper.IsSupportedExtension(file))
                     {
+                        await ScreenshotHelper.WaitForFileReleaseAsync(file, UnloadCancellationToken);
                         var item = new ScreenshotItem(file);
                         screenshots.Add(item);
                         _screenshotDict[name] = item;
@@ -220,6 +225,7 @@ public sealed partial class ScreenshotPage : PageBase
                     relativePath ??= config.GameScreenshotDir;
                 }
             }
+            relativePath = relativePath?.Replace('\\', Path.DirectorySeparatorChar);
             string? folder = AppConfig.ScreenshotFolder;
             if (!Directory.Exists(folder))
             {
@@ -382,7 +388,7 @@ public sealed partial class ScreenshotPage : PageBase
             {
                 if (e.ClickedItem is ScreenshotItem item)
                 {
-                    _ = new ImageViewWindow2().ShowWindowAsync(this.XamlRoot.ContentIslandEnvironment.AppWindowId, item, _screenshotItems);
+                    _ = new ImageViewWindow2().ShowWindowAsync(GetOwnerWindowId(), item, _screenshotItems);
                 }
             }
         }
@@ -465,10 +471,20 @@ public sealed partial class ScreenshotPage : PageBase
         {
             if (sender is FrameworkElement { DataContext: ScreenshotItem item })
             {
-                _ = new ImageViewWindow2().ShowWindowAsync(this.XamlRoot.ContentIslandEnvironment.AppWindowId, item, _screenshotItems);
+                _ = new ImageViewWindow2().ShowWindowAsync(GetOwnerWindowId(), item, _screenshotItems);
             }
         }
         catch { }
+    }
+
+
+    private Microsoft.UI.WindowId GetOwnerWindowId()
+    {
+#if WINDOWS
+        return this.XamlRoot.ContentIslandEnvironment.AppWindowId;
+#else
+        return WindowBase.MainWindowId;
+#endif
     }
 
 
@@ -562,10 +578,14 @@ public sealed partial class ScreenshotPage : PageBase
             {
                 if (File.Exists(item.FilePath))
                 {
+#if WINDOWS
                     var file = await StorageFile.GetFileFromPathAsync(item.FilePath);
                     var options = new FolderLauncherOptions();
                     options.ItemsToSelect.Add(file);
                     await Launcher.LaunchFolderAsync(await file.GetParentAsync(), options);
+#else
+                    OpenWithXdgOpen(Path.GetDirectoryName(item.FilePath) ?? item.FilePath);
+#endif
                 }
                 else
                 {
@@ -588,8 +608,12 @@ public sealed partial class ScreenshotPage : PageBase
             {
                 if (File.Exists(item.FilePath))
                 {
+#if WINDOWS
                     var file = await StorageFile.GetFileFromPathAsync(item.FilePath);
                     await Launcher.LaunchFileAsync(file);
+#else
+                    OpenWithXdgOpen(item.FilePath);
+#endif
                 }
                 else
                 {
@@ -612,9 +636,15 @@ public sealed partial class ScreenshotPage : PageBase
             {
                 if (File.Exists(item.FilePath))
                 {
+#if WINDOWS
                     var file = await StorageFile.GetFileFromPathAsync(item.FilePath);
                     var options = new LauncherOptions { DisplayApplicationPicker = true };
                     await Launcher.LaunchFileAsync(file, options);
+#else
+                    // Linux desktop portals do not expose a portable application-picker API;
+                    // xdg-open delegates to the user's configured MIME handler.
+                    OpenWithXdgOpen(item.FilePath);
+#endif
                 }
                 else
                 {
@@ -627,6 +657,16 @@ public sealed partial class ScreenshotPage : PageBase
             _logger.LogError(ex, "Failed to open file with application picker");
         }
     }
+
+
+#if !WINDOWS
+    private static void OpenWithXdgOpen(string path)
+    {
+        var startInfo = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
+        startInfo.ArgumentList.Add(path);
+        _ = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start xdg-open.");
+    }
+#endif
 
 
     private async void MenuFlyoutItem_Delete_Click(object sender, RoutedEventArgs e)

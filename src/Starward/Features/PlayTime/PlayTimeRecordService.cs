@@ -1,12 +1,12 @@
-﻿using Dapper;
+using Dapper;
 using Microsoft.Extensions.Logging;
-using Microsoft.Windows.AppLifecycle;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
 using Starward.Features.Database;
 using Starward.Features.GameLauncher;
 using Starward.GameInstall;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading.Tasks;
@@ -21,6 +21,8 @@ internal class PlayTimeRecordService
     private readonly HoYoPlayService _hoYoPlayService;
 
     private readonly PlayTimeStatsService _playTimeStatsService;
+
+    private readonly ConcurrentDictionary<int, byte> _recordingProcessIds = new();
 
 
 
@@ -38,38 +40,41 @@ internal class PlayTimeRecordService
         try
         {
             biz = biz.IsBilibili() ? $"{biz.Game}_cn" : biz;
-            var instance = AppInstance.FindOrRegisterForKey($"Starward.PlayTime.{pid}");
-            if (!instance.IsCurrent)
+            if (!_recordingProcessIds.TryAdd(pid, 0))
             {
-                _logger.LogWarning("Game process ({biz}, {gamePid}) has been recorded by process ({playtimePid})", biz, pid, instance.ProcessId);
+                _logger.LogWarning("Game process ({biz}, {gamePid}) is already being recorded in this Starward process", biz, pid);
                 return;
             }
-            _logger.LogInformation("Start to log playtime ({biz}, {pid})", biz, pid);
-            var process = Process.GetProcessById(pid);
-            LogStartState(biz, process);
-            var sw = Stopwatch.StartNew();
-            long last = 0;
-            while (true)
+            try
             {
-                await Task.Delay(Random.Shared.Next(800, 1200));
-                if (process.HasExited)
+                _logger.LogInformation("Start to log playtime ({biz}, {pid})", biz, pid);
+                var process = Process.GetProcessById(pid);
+                LogStartState(biz, process);
+                var sw = Stopwatch.StartNew();
+                long last = 0;
+                while (true)
                 {
-                    var now = DateTimeOffset.Now;
-                    Log(biz, pid, PlayTimeState.Stop, now.ToUnixTimeMilliseconds(), $"{process.ProcessName} [{now}]");
-                    SavePlayTimeStats(biz, pid, process.StartTime, now.DateTime);
-                    break;
-                }
-                else
-                {
+                    await Task.Delay(Random.Shared.Next(800, 1200));
+                    if (process.HasExited)
+                    {
+                        var now = DateTimeOffset.Now;
+                        Log(biz, pid, PlayTimeState.Stop, now.ToUnixTimeMilliseconds(), $"{process.ProcessName} [{now}]");
+                        SavePlayTimeStats(biz, pid, process.StartTime, now.DateTime);
+                        break;
+                    }
                     if (sw.ElapsedMilliseconds - last > 30000)
                     {
                         Log(biz, pid, PlayTimeState.Play);
                         last = sw.ElapsedMilliseconds;
                     }
                 }
+                DatabaseService.SetValue($"playtime_total_{biz}", _playTimeStatsService.GetPlayTimeTotal(biz));
+                _logger.LogInformation("End log playtime ({biz}, {pid})", biz, pid);
             }
-            DatabaseService.SetValue($"playtime_total_{biz}", _playTimeStatsService.GetPlayTimeTotal(biz));
-            _logger.LogInformation("End log playtime ({biz}, {pid})", biz, pid);
+            finally
+            {
+                _recordingProcessIds.TryRemove(pid, out _);
+            }
         }
         catch (Exception ex)
         {
@@ -203,11 +208,10 @@ internal class PlayTimeRecordService
                 }
                 foreach (var process in processes)
                 {
-                    var instance = App.FindInstanceForKey($"Starward.PlayTime.{process.Id}");
-                    if (instance != null)
+                    if (_recordingProcessIds.ContainsKey(process.Id))
                     {
                         // 已经有进程在记录该游戏
-                        _logger.LogInformation("Game process ({biz}, {gamePid}) has been recorded by process ({playtimePid})", biz, process.Id, instance.ProcessId);
+                        _logger.LogInformation("Game process ({biz}, {gamePid}) is already being recorded", biz, process.Id);
                         continue;
                     }
                     if (process.SessionId != Process.GetCurrentProcess().SessionId)
@@ -217,12 +221,7 @@ internal class PlayTimeRecordService
                         continue;
                     }
                     _logger.LogInformation("Start to log playtime ({biz}, {pid})", biz, process.Id);
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = AppConfig.StarwardExecutePath,
-                        Arguments = $"playtime --biz {biz} --pid {process.Id}",
-                        CreateNoWindow = true,
-                    });
+                    _ = LogPlayTimeAsync(biz, process.Id);
                     return process;
                 }
             }
@@ -253,20 +252,14 @@ internal class PlayTimeRecordService
                 _logger.LogWarning("Game process ({biz}, {gamePid}) is not the expected process ({name})", biz, pid, process.ProcessName);
                 return;
             }
-            var instance = App.FindInstanceForKey($"Starward.PlayTime.{pid}");
-            if (instance != null)
+            if (_recordingProcessIds.ContainsKey(pid))
             {
-                _logger.LogWarning("Game process ({biz}, {gamePid}) has been recorded by process ({playtimePid})", biz, pid, instance.ProcessId);
+                _logger.LogWarning("Game process ({biz}, {gamePid}) is already being recorded in this Starward process", biz, pid);
                 return;
             }
 
-            Process? p = Process.Start(new ProcessStartInfo
-            {
-                FileName = AppConfig.StarwardExecutePath,
-                Arguments = $"playtime --biz {biz} --pid {process.Id}",
-                CreateNoWindow = true,
-            });
-            _logger.LogInformation("Start process to log play time: GameBiz {biz}, Pid {pid}, ProcessId {processId}", biz, pid, p?.Id);
+            _logger.LogInformation("Start to log play time in-process: GameBiz {biz}, Pid {pid}", biz, pid);
+            _ = LogPlayTimeAsync(gameId.GameBiz, process.Id);
         }
         catch (Exception ex)
         {

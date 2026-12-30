@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using Starward.Core;
 using Starward.Core.GameNotice;
@@ -57,6 +57,12 @@ internal class GameNoticeService
         var role = GameRecordRoleService.GetLastSelectGameRecordRoleOrTheFirstOne(gameBiz);
         if (role is not null)
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                // Persist the role-derived UID so notice lookup still works when the
+                // role database is temporarily unavailable on a later Linux launch.
+                AppConfig.SetValue(role.Uid, "GameNoticeLastUid", gameBiz.ToString());
+            }
             return role.Uid;
         }
         return GetUidFromRegistry(gameBiz);
@@ -67,6 +73,12 @@ internal class GameNoticeService
 
     private static long GetUidFromRegistry(GameBiz gameBiz)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            // Linux has no game registry hive; keep the same per-game fallback in Starward's SQLite settings.
+            return AppConfig.GetValue<long>(0, "GameNoticeLastUid", gameBiz.ToString());
+        }
+
         string key = gameBiz.GetGameRegistryKey();
         if (gameBiz.Game is GameBiz.bh3)
         {

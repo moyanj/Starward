@@ -1,7 +1,9 @@
-﻿using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Controls;
+#if WINDOWS
 using Microsoft.Win32;
+#endif
 using Starward.Features.Database;
 using Starward.GameInstall;
 using Starward.Helpers;
@@ -9,7 +11,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
+#if WINDOWS
 using Vanara.PInvoke;
+#endif
 using Windows.System;
 
 
@@ -96,7 +100,11 @@ public sealed partial class AdvancedSetting : PageBase
                             Directory.CreateDirectory(folder);
                         }
                     }
-                    if (!(file.PreferHardLink && Kernel32.CreateHardLink(file.Target, file.Source)))
+                    bool linked = false;
+#if WINDOWS
+                    linked = file.PreferHardLink && Kernel32.CreateHardLink(file.Target, file.Source);
+#endif
+                    if (!linked)
                     {
                         File.Copy(file.Source, file.Target);
                     }
@@ -192,6 +200,7 @@ public sealed partial class AdvancedSetting : PageBase
 
     private static bool CanUseHardLink(string sourceFolder, string targetFolder)
     {
+#if WINDOWS
         try
         {
             string? sourceRoot = Path.GetPathRoot(Path.GetFullPath(sourceFolder));
@@ -212,11 +221,15 @@ public sealed partial class AdvancedSetting : PageBase
         {
             return false;
         }
+#else
+        return false;
+#endif
     }
 
 
     private static void WriteInstalledConfiguration(string userDataFolder)
     {
+#if WINDOWS
         using RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\Starward");
         key.SetValue("UserDataFolder", Path.GetFullPath(userDataFolder), RegistryValueKind.String);
         if (!string.IsNullOrWhiteSpace(AppConfig.Language))
@@ -227,6 +240,10 @@ public sealed partial class AdvancedSetting : PageBase
         {
             key.DeleteValue("Language", false);
         }
+#else
+        // Linux uses XDG configuration and does not expose a Windows-style installed
+        // configuration registry. AppConfig.UserDataFolder is already the active root.
+#endif
     }
 
 

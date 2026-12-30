@@ -1,35 +1,25 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <UserControl x:Class="Starward.Features.Background.AppBackground"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:local="using:Starward.Features.Background"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:sc="using:Starward.Controls"
-             xmlns:swi="using:Scighost.WinUI.ImageEx"
+              xmlns:sc="using:Starward.Controls"
              x:DefaultBindMode="OneWay"
              mc:Ignorable="d">
 
-    <UserControl.Resources>
-        <ResourceDictionary Source="AppBackgroundImageExStyle.xaml" />
-    </UserControl.Resources>
-
     <Grid>
 
-        <swi:ImageEx HorizontalAlignment="Center"
-                     VerticalAlignment="Center"
-                     PlaceholderSource="{x:Bind PlaceholderImageSource}"
-                     PlaceholderStretch="UniformToFill"
-                     Source="{x:Bind BackgroundImageSource}"
-                     Stretch="UniformToFill"
-                     Style="{ThemeResource AppBackgroundImageExStyle}" />
+        <sc:CachedImage HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Source="{x:Bind BackgroundImageSource}"
+                        Stretch="UniformToFill" />
 
-        <swi:ImageEx HorizontalAlignment="Center"
-                     VerticalAlignment="Center"
-                     PlaceholderStretch="UniformToFill"
-                     Source="{x:Bind ThemeImageUrl}"
-                     Stretch="UniformToFill"
-                     Style="{ThemeResource AppBackgroundImageExStyle}" />
+        <sc:CachedImage HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Source="{x:Bind ThemeImageUrl}"
+                        Stretch="UniformToFill" />
 
         <Rectangle Width="00"
                    Height="400"

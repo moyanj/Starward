@@ -1,11 +1,10 @@
-﻿using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.Web.WebView2.Core;
 using Starward.Core;
-using Starward.Features.UrlProtocol;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -17,7 +16,6 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
-using Vanara.PInvoke;
 using Windows.System;
 
 
@@ -28,8 +26,6 @@ public sealed partial class HypLoginWindow : WindowBase
 
     private readonly ILogger<HypLoginWindow> _logger = AppConfig.GetLogger<HypLoginWindow>();
 
-
-    public nint ParentWindowHandle { get; set; }
 
     public ServerRegion ServerRegion { get; set; }
 
@@ -62,7 +58,6 @@ public sealed partial class HypLoginWindow : WindowBase
             AppWindow.TitleBar.IconShowOptions = IconShowOptions.ShowIconAndSystemMenu;
             AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
             AdaptTitleBarButtonColorToActuallTheme();
-            UrlProtocolService.RegisterHypLoginProtocol();
         }
         catch { }
     }
@@ -70,7 +65,6 @@ public sealed partial class HypLoginWindow : WindowBase
 
     public new void Activate()
     {
-        User32.SetWindowLong(WindowHandle, User32.WindowLongFlags.GWL_HWNDPARENT, ParentWindowHandle);
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.IsModal = true;
@@ -119,12 +113,7 @@ public sealed partial class HypLoginWindow : WindowBase
 
     private void HypLoginWindow_Closed(object sender, WindowEventArgs args)
     {
-        try
-        {
-            UrlProtocolService.UnregisterHypLoginProtocol();
-            _loginTaskSource?.TrySetResult(null);
-        }
-        catch { }
+        _loginTaskSource?.TrySetResult(null);
     }
 
 

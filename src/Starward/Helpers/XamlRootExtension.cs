@@ -1,8 +1,6 @@
-using Microsoft.UI;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using System.Linq;
-using Vanara.PInvoke;
+using Microsoft.UI.Windowing;
+using Starward.Features.ViewHost;
 using Windows.Foundation;
 using Windows.Graphics;
 
@@ -10,62 +8,33 @@ namespace Starward.Helpers;
 
 internal static class XamlRootExtension
 {
-
-
-
-    public static void SetWindowDragRectangles(this XamlRoot xamlRoot, params RectInt32[] rects)
+    public static void SetWindowDragRectangles(this XamlRoot xamlRoot, params RectInt32[] rectangles)
     {
-        WindowId id = xamlRoot.ContentIslandEnvironment.AppWindowId;
-        AppWindow appWindow = AppWindow.GetFromWindowId(id);
-        appWindow.TitleBar.SetDragRectangles(rects);
+        if (MainWindow.Current is { } window) window.SetDragRectangles(rectangles);
     }
 
-
-
-    public static void SetWindowDragRectangles(this XamlRoot xamlRoot, params Rect[] rects)
+    public static void SetWindowDragRectangles(this XamlRoot xamlRoot, params Rect[] rectangles)
     {
-        if (xamlRoot is null)
+        if (MainWindow.Current is not { } window) return;
+        window.SetDragRectangles(rectangles.Select(rectangle => new RectInt32
         {
-            return;
-        }
-        WindowId id = xamlRoot.ContentIslandEnvironment.AppWindowId;
-        AppWindow appWindow = AppWindow.GetFromWindowId(id);
-        double scale = xamlRoot.RasterizationScale;
-        var value = rects.Select(rect => RectToRectInt32(rect, scale)).ToArray();
-        appWindow.TitleBar.SetDragRectangles(value);
+            X = (int)Math.Round(rectangle.X * xamlRoot.RasterizationScale),
+            Y = (int)Math.Round(rectangle.Y * xamlRoot.RasterizationScale),
+            Width = (int)Math.Round(rectangle.Width * xamlRoot.RasterizationScale),
+            Height = (int)Math.Round(rectangle.Height * xamlRoot.RasterizationScale),
+        }).ToArray());
     }
 
-
-
-    private static RectInt32 RectToRectInt32(Rect rect, double scale = 1)
-    {
-        return new RectInt32((int)(rect.X * scale), (int)(rect.Y * scale), (int)(rect.Width * scale), (int)(rect.Height * scale));
-    }
-
-
-
-    public static double GetUIScaleFactor(this XamlRoot xamlRoot)
-    {
-        if (xamlRoot is null)
-        {
-            return 1;
-        }
-        return xamlRoot.RasterizationScale;
-    }
-
-
+    public static double GetUIScaleFactor(this XamlRoot xamlRoot) => xamlRoot.RasterizationScale;
 
     public static AppWindow GetAppWindow(this XamlRoot xamlRoot)
     {
-        return AppWindow.GetFromWindowId(xamlRoot.ContentIslandEnvironment.AppWindowId);
+        return MainWindow.Current?.AppWindow
+            ?? throw new InvalidOperationException("The XamlRoot is not attached to the active Starward Linux window.");
     }
-
-
 
     public static nint GetWindowHandle(this XamlRoot xamlRoot)
     {
-        return (nint)xamlRoot.GetAppWindow().Id.Value;
+        throw new PlatformNotSupportedException("Linux windows do not expose a Win32 HWND.");
     }
-
-
 }

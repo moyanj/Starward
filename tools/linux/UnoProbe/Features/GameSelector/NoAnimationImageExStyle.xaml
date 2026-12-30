@@ -1,0 +1,8 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sc="using:Starward.Controls">
+    <!-- GameSwitcher 的固定字典路径；不加载 Windows ImageEx 的模板和加载动画。 -->
+    <Style x:Key="NoAnimationImageExStyle" TargetType="sc:CachedImage">
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+</ResourceDictionary>

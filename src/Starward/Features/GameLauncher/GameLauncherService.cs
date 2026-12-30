@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
@@ -681,6 +681,7 @@ internal partial class GameLauncherService
 
     public static async void FreePlanetClipCursor()
     {
+#if WINDOWS
         if (!_planetClipCursorSemaphoreSlim.Wait(0))
         {
             return;
@@ -713,6 +714,10 @@ internal partial class GameLauncherService
         {
             _planetClipCursorSemaphoreSlim.Release();
         }
+#else
+        await Task.CompletedTask;
+        Debug.WriteLine("FreePlanetClipCursor is not supported by Linux compositor APIs.");
+#endif
     }
 
 

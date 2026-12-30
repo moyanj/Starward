@@ -1,0 +1,41 @@
+<Project>
+  <!-- 按依赖层诊断上游源文件。默认运行的按钮探针不加载这些页面。 -->
+  <PropertyGroup>
+    <StarwardRoot>../../../src/Starward</StarwardRoot>
+    <FeaturesRoot>$(StarwardRoot)/Features</FeaturesRoot>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(HomeAudit)' != 'BannerProbe' And '$(HomeAudit)' != 'MainViewProbe'">
+    <Using Include="Starward.Core" />
+    <!-- The test-only PointerCursorProbe is used in these compile-only comparisons. -->
+    <Compile Include="$(StarwardRoot)/Controls/CachedImage.cs" />
+    <Compile Include="$(FeaturesRoot)/GameLauncher/Game*Message.cs" />
+    <Compile Include="$(FeaturesRoot)/ViewHost/MainWindowStateChangedMessage.cs" />
+    <HomeView Include="$(FeaturesRoot)/GameLauncher/GameBannerAndPost.xaml" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(HomeAudit)' == 'BannerProbe' Or '$(HomeAudit)' == 'MainViewProbe'">
+    <Page Include="$(FeaturesRoot)/GameLauncher/GameBannerAndPost.xaml" Link="GameBannerAndPost.xaml" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(HomeAudit)' == 'Home'">
+    <Compile Include="$(FeaturesRoot)/PageBase.cs;$(FeaturesRoot)/WindowBase.cs" />
+    <HomeView Include="$(FeaturesRoot)/GameLauncher/GameLauncherPage.xaml" />
+    <HomeView Include="$(FeaturesRoot)/ViewHost/MainWindow.xaml;$(FeaturesRoot)/ViewHost/MainView.xaml" />
+    <HomeView Include="$(FeaturesRoot)/Background/BackgroundSwitcher.xaml" />
+    <HomeView Include="$(FeaturesRoot)/PlayTime/PlayTimeButton.xaml" />
+    <HomeView Include="$(FeaturesRoot)/CloudGame/CloudGameButton.xaml" />
+    <HomeView Include="$(FeaturesRoot)/GameRecord/DailyNote/DailyNoteButton.xaml" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(HomeAudit)' == 'MainViewProbe'">
+    <!-- 只引入无服务依赖的导航基类、显示模型及视图，不载入上游宿主和页面业务代码。 -->
+    <Compile Include="$(FeaturesRoot)/PageBase.cs;$(FeaturesRoot)/Passport/PassportUserInfoModel.cs" />
+    <Compile Include="$(FeaturesRoot)/GameSelector/PinnedGameIcon.cs" />
+    <Page Include="$(FeaturesRoot)/GameSelector/GameSwitcher.xaml" Link="GameSwitcher.xaml" />
+    <Page Include="$(FeaturesRoot)/ViewHost/MainView.xaml" Link="MainView.xaml" />
+    <Page Include="$(FeaturesRoot)/GameLauncher/GameLauncherPage.xaml" Link="GameLauncherPage.xaml" />
+    <Page Include="$(FeaturesRoot)/PlayTime/PlayTimeButton.xaml" Link="PlayTimeButton.xaml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="@(HomeView->'%(Identity).cs')" />
+    <Page Include="@(HomeView)" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

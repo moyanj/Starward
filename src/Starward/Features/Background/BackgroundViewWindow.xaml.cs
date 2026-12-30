@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -6,7 +6,6 @@ using Microsoft.UI.Xaml.Media;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
-using Vanara.PInvoke;
 using Windows.Graphics;
 using Windows.System;
 
@@ -48,16 +47,8 @@ public sealed partial class BackgroundViewWindow : WindowBase
 
     public override void CenterInScreen(int? width = null, int? height = null)
     {
-        width = width <= 0 ? null : width;
-        height = height <= 0 ? null : height;
-        User32.GetCursorPos(out POINT point);
-        DisplayArea display = DisplayArea.GetFromPoint(new PointInt32(point.X, point.Y), DisplayAreaFallback.Nearest);
-        double scale = UIScale;
-        int w = (int)((width * scale) ?? AppWindow.Size.Width);
-        int h = (int)((height * scale) ?? AppWindow.Size.Height);
-        int x = display.WorkArea.X + (display.WorkArea.Width - w) / 2;
-        int y = display.WorkArea.Y + (display.WorkArea.Height - h) / 2;
-        AppWindow.MoveAndResize(new RectInt32(x, y, w, h));
+        // Positioning is owned by the Linux compositor; request only the desired size.
+        base.CenterInScreen(width, height);
     }
 
 
@@ -71,7 +62,7 @@ public sealed partial class BackgroundViewWindow : WindowBase
         }
         else
         {
-            AppWindow.MoveAndResize(new RectInt32(window.Position.X, window.Position.Y, window.Size.Width, window.Size.Height));
+            AppWindow.Resize(window.Size);
         }
         base.Show();
     }

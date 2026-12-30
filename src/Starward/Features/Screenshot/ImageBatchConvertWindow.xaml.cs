@@ -1,20 +1,26 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
+#if WINDOWS
 using Microsoft.Graphics.Canvas;
+#endif
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+#if WINDOWS
 using Starward.Codec.AVIF;
 using Starward.Codec.JpegXL;
 using Starward.Codec.JpegXL.CMS;
 using Starward.Codec.JpegXL.CodeStream;
 using Starward.Codec.JpegXL.Encode;
+#endif
 using Starward.Features.Codec;
 using Starward.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+#if WINDOWS
 using System.Diagnostics;
+#endif
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -383,6 +389,7 @@ public sealed partial class ImageBatchConvertWindow : WindowBase
 
     private int _quality;
 
+#if WINDOWS
     private string _avifenc;
 
     private string _avifdec;
@@ -390,6 +397,7 @@ public sealed partial class ImageBatchConvertWindow : WindowBase
     private string _cjxl;
 
     private string _djxl;
+#endif
 
 
     private async Task ConvertInternalAsync(CancellationToken cancellationToken = default)
@@ -436,10 +444,12 @@ public sealed partial class ImageBatchConvertWindow : WindowBase
             _outputFolder = OutputFolder;
         }
         _quality = (int)Math.Clamp(Slider_Quality.Value, 0, 100);
+#if WINDOWS
         _avifenc = Path.Combine(AppContext.BaseDirectory, "avifenc.exe");
         _avifdec = Path.Combine(AppContext.BaseDirectory, "avifdec.exe");
         _cjxl = Path.Combine(AppContext.BaseDirectory, "cjxl.exe");
         _djxl = Path.Combine(AppContext.BaseDirectory, "djxl.exe");
+#endif
 
         foreach (var item in ImageConvertItems)
         {
@@ -471,6 +481,7 @@ public sealed partial class ImageBatchConvertWindow : WindowBase
             }
             else
             {
+#if WINDOWS
                 Task task = (item.SourceExtension, _format) switch
                 {
                     (".jpg" or ".png", ".avif" or ".jxl") => ConvertJpegPngToAvifJxlAsync(item, cancellationToken),
@@ -480,6 +491,18 @@ public sealed partial class ImageBatchConvertWindow : WindowBase
                     _ => throw new NotSupportedException($"Unsupported conversion from '{item.SourceExtension}' to '{_format}'."),
                 };
                 await task;
+#else
+                string outputPath = GetOutputPath(item);
+                if (File.Exists(outputPath) && _overwriteMode is 0)
+                {
+                    item.OutputFilePath = outputPath;
+                }
+                else
+                {
+                    await ImageBatchConverter.ConvertAsync(item.SourceFilePath, outputPath, _format, _quality, cancellationToken);
+                    item.OutputFilePath = outputPath;
+                }
+#endif
             }
             item.OutputFileName = Path.GetFileName(item.OutputFilePath);
             item.OutputFileSize = new FileInfo(item.OutputFilePath).Length;
@@ -528,6 +551,7 @@ public sealed partial class ImageBatchConvertWindow : WindowBase
     }
 
 
+#if WINDOWS
     private async Task ConvertJpegPngToAvifJxlAsync(ImageConvertItem item, CancellationToken cancellationToken = default)
     {
         string outputPath = GetOutputPath(item);
@@ -818,6 +842,7 @@ public sealed partial class ImageBatchConvertWindow : WindowBase
             throw new NotSupportedException($"{bitmap.Format} is not supported for JPEG XL encoding.");
         }
     }
+#endif
 
 
 

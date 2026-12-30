@@ -1,94 +1,321 @@
-<Project Sdk="Microsoft.NET.Sdk">
-	<PropertyGroup>
-		<OutputType>WinExe</OutputType>
-		<TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
-		<TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
-		<LangVersion>preview</LangVersion>
-		<RootNamespace>Starward</RootNamespace>
-		<Nullable>enable</Nullable>
-		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-		<ApplicationManifest>app.manifest</ApplicationManifest>
-		<Platforms>x86;x64;ARM64</Platforms>
-		<RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
-		<PublishProfile>win-$(Platform).pubxml</PublishProfile>
-		<UseWinUI>true</UseWinUI>
-		<EnableMsixTooling>true</EnableMsixTooling>
-		<WindowsPackageType>None</WindowsPackageType>
-		<WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
-		<DefineConstants>DISABLE_XAML_GENERATED_MAIN</DefineConstants>
-		<BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-		<ApplicationIcon>../logo.ico</ApplicationIcon>
-		<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-		<JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
-		<CsWinRTAotOptimizerEnabled Condition="'$(Configuration)' == 'Debug'">false</CsWinRTAotOptimizerEnabled>
-		<CsWinRTAotOptimizerEnabled Condition="'$(Configuration)' != 'Debug'">true</CsWinRTAotOptimizerEnabled>
-		<CETCompat>false</CETCompat>
-		<StartupHookSupport Condition="'$(Configuration)' == 'Debug'">true</StartupHookSupport>
-		<ProjectPriFileName>resources.pri</ProjectPriFileName>
-	</PropertyGroup>
+<Project Sdk="Uno.Sdk/6.7.59">
+  <PropertyGroup>
+    <TargetFramework>net11.0-desktop</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Starward.Linux</AssemblyName>
+    <RootNamespace>Starward</RootNamespace>
+    <UnoSingleProject>true</UnoSingleProject>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <UnoFeatures>$(UnoFeatures);WebView;MediaPlayerElement</UnoFeatures>
+    <!-- Keep the original Windows-only screens in source while the Linux entry grows against them incrementally. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/*.xaml;**/*.cs</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="CommunityToolkit.HighPerformance" Version="8.4.2" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" Version="8.2.251219" />
+    <PackageReference Include="Dapper" Version="2.1.100" />
+    <PackageReference Include="Grpc.AspNetCore" Version="2.85.0" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.85.0" />
+    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.2" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.2.251219" />
+    <PackageReference Include="CommunityToolkit.WinUI.Behaviors" Version="8.2.251219" />
+    <PackageReference Include="MiniExcel" Version="2.0.1" />
+    <PackageReference Include="NuGet.Versioning" Version="8.0.1" />
+    <PackageReference Include="Starward.Assets" Version="0.7.2" />
+    <PackageReference Include="Starward.SharpSevenZip" Version="2.0.130" />
+    <PackageReference Include="System.IO.Hashing" Version="11.0.1" />
+    <PackageReference Include="Vanara.Core" Version="5.0.8" />
+    <PackageReference Include="Vanara.PInvoke.Kernel32" Version="5.0.8" />
+    <Compile Include="App.xaml.cs" />
 
-	<ItemGroup>
-		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-		<PackageReference Include="CommunityToolkit.WinUI.Animations" Version="8.2.251219" />
-		<PackageReference Include="CommunityToolkit.WinUI.Behaviors" Version="8.2.251219" />
-		<PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.2.251219" />
-		<PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" Version="8.2.251219" />
-		<PackageReference Include="CommunityToolkit.WinUI.Helpers" Version="8.2.251219" />
-		<PackageReference Include="ComputeSharp.D2D1.WinUI" Version="3.2.0" />
-		<PackageReference Include="Dapper" Version="2.1.100" />
-		<PackageReference Include="Grpc.AspNetCore" Version="2.85.0" />
-		<PackageReference Include="H.InputSimulator" Version="1.5.0" />
-		<PackageReference Include="H.NotifyIcon.WinUI" Version="2.4.1" />
-		<PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
-		<PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="11.0.1" />
-		<PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.1" />
-		<PackageReference Include="Microsoft.Extensions.Configuration.CommandLine" Version="11.0.1" />
-		<PackageReference Include="Microsoft.Extensions.Configuration.Ini" Version="11.0.1" />
-		<PackageReference Include="Microsoft.Graphics.Win2D" Version="1.3.2" ExcludeAssets="all" />
-		<PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.2.0" />
-		<PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
-		<PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.9457" />
-		<PackageReference Include="MiniExcel" Version="2.0.1" />
-		<PackageReference Include="NuGet.Versioning" Version="8.0.1" />
-		<PackageReference Include="Scighost.WinUI" Version="0.1.0" />
-		<PackageReference Include="Serilog.Extensions.Logging" Version="11.0.1" />
-		<PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
-		<PackageReference Include="Starward.Assets" Version="0.7.2" />
-		<PackageReference Include="Starward.Codec" Version="0.5.2" />
-		<PackageReference Include="Starward.GameInput" Version="0.3.1" />
-		<PackageReference Include="Starward.HPatch" Version="0.1.1" />
-		<PackageReference Include="Starward.Win2D" Version="1.3.2-release.1" />
-		<PackageReference Include="System.IO.Hashing" Version="11.0.1" />
-		<PackageReference Include="Vanara.PInvoke.DwmApi" Version="5.0.8" />
-		<PackageReference Include="Vanara.PInvoke.DXGI" Version="5.0.8" />
-		<PackageReference Include="Vanara.PInvoke.Ole" Version="5.0.8" />
-		<PackageReference Include="Vanara.PInvoke.SetupAPI" Version="5.0.8" />
-		<PackageReference Include="Vanara.PInvoke.Shell32" Version="5.0.8" />
-		<PackageReference Include="ZiggyCreatures.FusionCache" Version="2.10.0" />
-		<PackageReference Include="ZiggyCreatures.FusionCache.Serialization.SystemTextJson" Version="2.10.0" />
-		<Manifest Include="$(ApplicationManifest)" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<ProjectReference Include="..\Starward.Core\Starward.Core.csproj" />
-		<ProjectReference Include="..\Starward.GameInstall\Starward.GameInstall.csproj" />
-		<ProjectReference Include="..\Starward.Language\Starward.Language.csproj" />
-		<ProjectReference Include="..\Starward.Setup.Core\Starward.Setup.Core.csproj" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<Protobuf Include="**\*.proto" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<Content Update="Assets\**">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</Content>
-	</ItemGroup>
-
-	<Target Name="RemoveDlls" AfterTargets="Publish">
-		<Delete Files="$(PublishDir)DirectML.dll" />
-		<Delete Files="$(PublishDir)onnxruntime.dll" />
-	</Target>
-
+    <Compile Include="AppConfig.Configuration.cs" />
+    <Compile Include="AppConfig.Setting.cs" />
+    <Compile Include="Features/Passport/WindowsDeviceFpService.cs" />
+    <Compile Include="Program.cs" />
+    <Compile Include="AppConfig.Common.cs" />
+    <Compile Include="AppConfig.ServiceProvider.cs" />
+    <Compile Include="Features/GameLauncher/StartGameAction.cs" />
+    <Compile Include="Features/ViewHost/MainWindowCloseOption.cs" />
+    <Compile Include="Features/WindowBase.cs" />
+    <Compile Include="Features/X11WindowPlacement.cs" />
+    <Compile Include="Helpers/Enumeration/LocalizationKeyAttribute.cs" />
+    <Compile Include="Features/Database/DatabaseService.cs" />
+    <Compile Include="Features/Database/DapperSqlMapper.cs" />
+    <!-- First real upstream UI slice: MainView XAML and its production code-behind. -->
+    <Compile Include="Features/ViewHost/MainView.xaml.cs" />
+    <Compile Include="Features/ViewHost/MainWindow.cs" />
+    <Compile Include="Features/ViewHost/MainViewNavigateMessage.cs" />
+    <Compile Include="Features/ViewHost/BH3GlobalGameServerChangedMessage.cs" />
+    <Compile Include="Features/GameSelector/EnabledLauncherConfigChangedMessage.cs" />
+    <Compile Include="Features/Setting/LanguageChangedMessage.cs" />
+    <Compile Include="Features/ViewHost/MainWindowStateChangedMessage.cs" />
+    <Compile Include="Features/ViewHost/RemovableStorageDeviceChangedMessage.cs" />
+    <Compile Include="Features/GameLauncher/GameInstallPathChangedMessage.cs" />
+    <Compile Include="Features/GameInstall/GameInstallTaskStartedMessage.cs" />
+    <Compile Include="Features/GameSelector/GameEntry.cs" />
+    <Compile Include="Features/GameSelector/GameEntryService.cs" />
+    <Compile Include="Features/GameSelector/GameInfoModel.cs" />
+    <Compile Include="Features/GameSelector/InstalledGameModel.cs" />
+    <Compile Include="Features/GameSelector/LauncherConfigModel.cs" />
+    <Compile Include="Features/GameSelector/PinnedGameIcon.cs" />
+    <Compile Include="Features/GameSelector/PinGameIconMessage.cs" />
+    <Compile Include="Features/GameSelector/GameReservationView.xaml.cs" />
+    <Compile Include="Features/GameSelector/MainWindowDragRectAdaptToGameIconMessage.cs" />
+    <Compile Include="Helpers/PointerCursor.cs" />
+    <Compile Include="Helpers/ClipboardHelper.cs" />
+    <Compile Include="Helpers/InAppToast.cs" />
+    <Compile Include="Helpers/FileHashHelper.cs" />
+    <Compile Include="Helpers/FileCache.cs" />
+    <Compile Include="Helpers/SizeTextFormatter.cs" />
+    <Compile Include="Features/PlayTime/Charts/ChartHelpers.cs" />
+    <Compile Include="Features/GameRecord/AvatarRankHelper.cs" />
+    <Compile Include="Features/CloudGame/CloudGameService.cs" />
+    <Compile Include="Helpers/GPUInfoHelper.cs" />
+    <Compile Include="Features/GameLauncher/DX12IntroDialog.xaml.cs" />
+    <Page Include="Features/GameLauncher/DX12IntroDialog.xaml" />
+    <Compile Include="Features/GameInstall/CutsceneResourceWindow.xaml.cs" />
+    <Page Include="Features/GameInstall/CutsceneResourceWindow.xaml" />
+    <Compile Include="Features/Screenshot/ScreenshotFolderManageDialog.xaml.cs" />
+    <Page Include="Features/Screenshot/ScreenshotFolderManageDialog.xaml" />
+    <Compile Include="Features/Gacha/CloudGameGachaWindow.xaml.cs" />
+    <Page Include="Features/Gacha/CloudGameGachaWindow.xaml" />
+    <Compile Include="Features/Screenshot/ImageBatchConvertWindow.xaml.cs" />
+    <Page Include="Features/Screenshot/ImageBatchConvertWindow.xaml" />
+    <Compile Include="Helpers/DriveHelper.cs" />
+    <Compile Include="Helpers/XamlRootExtension.cs" />
+    <Compile Include="Features/Update/LogUploadService.cs" />
+    <Compile Include="Features/Update/LogUploadClient.cs" />
+    <Compile Include="Features/Update/LogUploadRequestBase.cs" />
+    <Compile Include="Features/GameSelector/GameSwitcher.xaml.cs" />
+    <Compile Include="Features/GameSelector/LauncherConfigView.xaml.cs" />
+    <Compile Include="Features/Background/AppBackground.cs" />
+    <Compile Include="Features/GameFeatureConfig.cs" />
+    <Compile Include="Features/GameLauncher/GameState.cs" />
+    <Compile Include="Features/GameLauncher/GameStartedMessage.cs" />
+    <Compile Include="Features/Screenshot/ScreenshotItem.cs" />
+    <Compile Include="Features/Screenshot/ScreenshotFolder.cs" />
+    <Compile Include="Features/Screenshot/ZoomFactorPercentConverter.cs" />
+    <Compile Include="Features/Codec/LinuxImageDocument.cs" />
+    <Compile Include="Features/Gacha/RarityToGIBgConverter.cs" />
+    <Compile Include="Features/Gacha/RarityToSRBgConverter.cs" />
+    <Compile Include="Features/Gacha/RarityToZZZIconConverter.cs" />
+    <Compile Include="Features/Gacha/GachaPityProgressBackgroundBrushConverter.cs" />
+    <Compile Include="Features/Gacha/GenshinBeyondGachaService.cs" />
+    <Compile Include="Features/SelfQuery/SelfQueryStatsNumberConverter.cs" />
+    <Compile Include="Controls/CachedImage.cs" />
+    <Compile Include="Controls/WrapLayout.cs" />
+    <Compile Include="Controls/ScreenshotItemsPanel.cs" />
+    <Compile Include="Features/PageBase.cs" />
+    <Compile Include="Features/ViewHost/BlankPage.xaml.cs" />
+    <Compile Include="Features/GameLauncher/GameLauncherPage.xaml.cs" />
+    <Compile Include="Features/GameLauncher/GameLauncherService.cs" />
+    <Compile Include="Features/GameLauncher/GameBannerAndPost.xaml.cs" />
+    <Compile Include="Features/GameLauncher/GameNoticeService.cs" />
+    <Compile Include="Features/Overlay/RunningGame.cs" />
+    <Compile Include="Features/Overlay/RunningGameService.cs" />
+    <Compile Include="Features/GameLauncher/GamePostGroup.cs" />
+    <Compile Include="Features/GameLauncher/GameNoticeWindowClosedMessage.cs" />
+    <Compile Include="Features/GameLauncher/GameAnnouncementSettingChangedMessage.cs" />
+    <Compile Include="Features/GameLauncher/StartGameButton.xaml.cs" />
+    <Compile Include="Features/GameInstall/PreDownloadButton.xaml.cs" />
+    <Compile Include="Features/PlayTime/PlayTimeButton.xaml.cs" />
+    <Compile Include="Features/CloudGame/CloudGameButton.xaml.cs" />
+    <Compile Include="Features/GameRecord/DailyNote/DailyNoteButton.xaml.cs" />
+    <Compile Include="Features/Gacha/GachaBanner.cs" />
+    <Compile Include="Features/Gacha/GachaNoUp.cs" />
+    <Compile Include="Features/Gacha/GachaLogItemEx.cs" />
+    <Compile Include="Features/Gacha/GachaTypeStats.cs" />
+    <Compile Include="Features/Gacha/GachaStatsCard.xaml.cs" />
+    <Compile Include="Features/Gacha/ZZZGachaStatsCard.xaml.cs" />
+    <Compile Include="Features/Passport/PassportService.cs" />
+    <Compile Include="Features/PlayTime/PlayTimeRecordService.cs" />
+    <Compile Include="Features/PlayTime/PlayTimeState.cs" />
+    <Compile Include="Features/PlayTime/PlayTimeItem.cs" />
+    <Compile Include="Features/PlayTime/PlayTimeStatsService.cs" />
+    <Compile Include="Features/GameInstall/GameInstallService.cs" />
+    <Compile Include="Features/GameRecord/GameRecordRoleService.cs" />
+    <Compile Include="Features/GameRecord/GameRecordServiceBase.cs" />
+    <Compile Include="Features/GameRecord/Planet/GameRecordBH3Service.cs" />
+    <Compile Include="Features/GameRecord/BH3/GameRecordBH3Service.cs" />
+    <Compile Include="Features/GameRecord/Genshin/GameRecordGenshinService.cs" />
+    <Compile Include="Features/GameRecord/StarRail/GameRecordStarRailService.cs" />
+    <Compile Include="Features/GameRecord/ZZZ/GameRecordZZZService.cs" />
+    <Compile Include="Features/Gacha/GachaLogService.cs" />
+    <Compile Include="Features/SelfQuery/SelfQueryService.cs" />
+    <Compile Include="Features/GameSetting/GameSettingService.cs" />
+    <Compile Include="Features/GameSetting/GraphicsSettings_PCResolution_h431323223.cs" />
+    <Compile Include="Features/Update/UpdateService.cs" />
+    <Compile Include="Features/Update/UpdateState.cs" />
+    <Compile Include="Features/RPC/RpcRunner.cs" />
+    <Compile Include="Features/RPC/RpcService.cs" />
+    <Compile Include="Features/Gacha/UIGF/*.cs" />
+    <Compile Include="Features/Background/BackgroundSwitcher.xaml.cs" />
+    <Compile Include="Features/Screenshot/ScreenshotPage.xaml.cs" />
+    <Compile Include="Features/Screenshot/LinuxDesktopCapture.cs" />
+    <Compile Include="Features/Screenshot/ImageViewWindow2.cs" />
+    <Compile Include="Features/Gacha/GachaLogPage.xaml.cs" />
+    <Compile Include="Features/Gacha/GenshinBeyondGachaPage.xaml.cs" />
+    <Compile Include="Features/GameRecord/GameRecordPage.xaml.cs" />
+    <Compile Include="Features/GameRecord/BBSWebBridgeWindow.xaml.cs" />
+    <Compile Include="Features/SelfQuery/SelfQueryPage.xaml.cs" />
+    <Compile Include="Features/Setting/*.xaml.cs" />
+    <Compile Include="Features/Passport/PassportUserInfoModel.cs" />
+    <Compile Include="Features/Passport/HypThirdPartyLoginMessage.cs" />
+    <Compile Include="Features/Passport/HypLoginWindow.xaml.cs" />
+    <Compile Include="Features/Background/BackgroundService.cs" />
+    <Compile Include="Features/Background/GameBackgroundModel.cs" />
+    <Compile Include="Features/Background/BackgroundViewWindow.xaml.cs" />
+    <Compile Include="Features/GameInstall/GameInstallProgressDisplay.cs" />
+    <Compile Include="Features/GameInstall/GameInstallController.cs" />
+    <Compile Include="Features/GameInstall/InstallGameDialog.xaml.cs" />
+    <Compile Include="Features/GameInstall/PreDownloadDialog.xaml.cs" />
+    <Compile Include="Features/GameSelector/FindGamesDialog.xaml.cs" />
+    <Compile Include="Features/GameSelector/LauncherConfigSettingDialog.xaml.cs" />
+    <Compile Include="Features/GameLauncher/GameLauncherSettingDialog.xaml.cs" />
+    <Compile Include="Features/GameLauncher/GameNoticeWindow.xaml.cs" />
+    <Compile Include="Features/Update/UpdateWindow.xaml.cs" />
+    <Compile Include="Features/Update/FileSliceStream.cs" />
+    <Compile Include="Features/Gacha/GachaLogUrl.cs" />
+    <Compile Include="Features/Gacha/UpdateGachaLogMessage.cs" />
+    <Compile Include="Features/Gacha/GenshinGachaService.cs" />
+    <Compile Include="Features/Gacha/StarRailGachaService.cs" />
+    <Compile Include="Features/Gacha/ZZZGachaService.cs" />
+    <Compile Include="Features/Gacha/DeleteGachaLogDialog.xaml.cs" />
+    <Compile Include="Features/PlayTime/PlayTimeStatsDialog.xaml.cs" />
+    <Compile Include="Features/PlayTime/StatCardItem.cs" />
+    <Compile Include="Features/PlayTime/Charts/BarChart.cs" />
+    <Compile Include="Features/PlayTime/Charts/CalendarHeatmap.cs" />
+    <Compile Include="Features/PlayTime/Charts/ChartItems.cs" />
+    <Compile Include="Features/PlayTime/Charts/HoverCard.cs" />
+    <Compile Include="Features/ContentDialogBase.cs" />
+    <Compile Include="Features/Setting/ToolboxItem.cs" />
+    <Compile Include="Features/Background/BackgroundViewPage.xaml.cs" />
+    <Compile Include="Features/Background/AccentColorChangedMessage.cs" />
+    <Compile Include="Features/GameRecord/ColorToSolidColorBrushConverter.cs" />
+    <Compile Include="Features/GameRecord/Genshin/SpiralAbyssBattleAvatarsSelectConverter.cs" />
+    <Compile Include="Features/GameRecord/StarRail/SimulatedUniverseBuffBgConverter.cs" />
+    <Compile Include="Features/GameRecord/StarRail/SimulatedUniverseBuffIconConverter.cs" />
+    <Compile Include="Features/GameRecord/StarRail/SimulatedUniverseRomanNumberConverter.cs" />
+    <Compile Include="Features/GameRecord/StarRail/SimulatedUniverseWorldIconConverter.cs" />
+    <Compile Include="Features/GameRecord/ZZZ/ZZZRarityToIconConverter.cs" />
+    <Compile Include="Features/Gacha/ZZZGachaToolbox/*.cs" />
+    <Compile Include="Features/Update/SetupService.cs" />
+    <Compile Include="Features/GameInstall/PreMerge/*.cs" />
+    <Compile Include="Features/UrlProtocol/UrlProtocolService.cs" />
+    <Compile Include="Controls/ColorRectChart.xaml.cs" />
+    <Compile Include="Controls/ColorfulTextBlock.xaml.cs" />
+    <Compile Remove="Features/Screenshot/ScreenCaptureInfoWindow.xaml.cs" />
+    <Compile Remove="Features/Setting/ScreenshotSetting.xaml.cs" />
+    <Compile Remove="Features/Setting/GamepadControlSetting.xaml.cs" />
+    <Compile Remove="Features/Setting/HotkeySetting.xaml.cs" />
+    <Compile Remove="Features/Setting/HotkeyInput.xaml.cs" />
+    <Compile Include="Features/Setting/ScreenshotSetting.cs" />
+    <Compile Include="Features/Setting/GamepadControlSetting.cs" />
+    <Compile Include="Features/Setting/HotkeySetting.cs" />
+    <Compile Include="Features/Background/BackgroundFileItem.cs" />
+    <Compile Include="Converters/EnumToIntConverter.cs" />
+    <Compile Include="Converters/ObjectToBoolConverter.cs" />
+    <Compile Include="Converters/ObjectToVisibilityConverter.cs" />
+    <Compile Include="Converters/BoolToVisibilityConverter.cs" />
+    <Compile Include="Converters/ByteLengthToStringConverter.cs" />
+    <Compile Include="Converters/TimeSpanToStringConverter.cs" />
+    <Compile Include="Converters/BoolReversedConverter.cs" />
+    <Compile Include="Converters/ColorToSolidColorBrushConverter.cs" />
+    <Compile Include="Converters/CollectionToVisibilityConverter.cs" />
+    <Compile Include="Converters/VisibilityToBoolConverter.cs" />
+    <Compile Include="Converters/WhiteSpaceStringToVisibilityConverter.cs" />
+    <Compile Include="Features/GameRecord/Genshin/TravelersDiaryPage.xaml.cs" />
+    <Compile Include="Features/GameRecord/Genshin/SpiralAbyssPage.xaml.cs" />
+    <Compile Include="Features/GameRecord/Genshin/ImaginariumTheaterPage.xaml.cs" />
+    <Compile Include="Features/GameRecord/Genshin/StygianOnslaughtPage.xaml.cs" />
+    <Compile Include="Features/GameRecord/StarRail/TrailblazeCalendarPage.xaml.cs" />
+    <Compile Include="Features/GameRecord/StarRail/SimulatedUniversePage.xaml.cs" />
+    <Compile Include="Features/GameRecord/StarRail/ForgottenHallPage.xaml.cs" />
+    <Compile Include="Features/GameRecord/StarRail/PureFictionPage.xaml.cs" />
+    <Compile Include="Features/GameRecord/StarRail/ApocalypticShadowPage.xaml.cs" />
+    <Compile Include="Features/GameRecord/StarRail/ChallengePeakPage.xaml.cs" />
+    <Compile Include="Features/GameRecord/ZZZ/InterKnotMonthlyReportPage.xaml.cs" />
+    <Compile Include="Features/GameRecord/ZZZ/ShiyuDefensePage.xaml.cs" />
+    <Compile Include="Features/GameRecord/ZZZ/DeadlyAssaultPage.xaml.cs" />
+    <Compile Include="Features/Codec/ImageLoader.cs" />
+    <Compile Include="Features/Codec/ImageBatchConverter.cs" />
+    <Compile Include="Features/Screenshot/ScreenshotHelper.cs" />
+    <Page Include="App.xaml" />
+    <Page Include="Features/ViewHost/MainView.xaml" />
+    <Page Include="Features/ViewHost/MainWindow.xaml" />
+    <Page Include="Features/GameSelector/GameSwitcher.xaml" />
+    <Page Include="Features/GameSelector/NoAnimationImageExStyle.xaml" />
+    <Page Include="Features/GameSelector/LauncherConfigView.xaml" />
+    <Page Include="Features/GameSelector/GameReservationView.xaml" />
+    <Page Include="Features/GameSelector/ReservationMediaTransportControlsStyle.xaml" />
+    <Page Include="Features/Background/AppBackground.xaml" />
+    <Page Include="Features/ViewHost/BlankPage.xaml" />
+    <Page Include="Features/GameLauncher/GameLauncherPage.xaml" />
+    <Page Include="Features/GameLauncher/GameBannerAndPost.xaml" />
+    <Page Include="Features/GameLauncher/StartGameButton.xaml" />
+    <Page Include="Features/GameLauncher/GameButtonStyle.xaml" />
+    <Page Include="Features/GameInstall/PreDownloadButton.xaml" />
+    <Page Include="Features/PlayTime/PlayTimeButton.xaml" />
+    <Page Include="Features/CloudGame/CloudGameButton.xaml" />
+    <Page Include="Features/GameRecord/DailyNote/DailyNoteButton.xaml" />
+    <Page Include="Features/Background/BackgroundSwitcher.xaml" />
+    <Page Include="Features/Gacha/UIGF/UIGF4GachaWindow.xaml" />
+    <Page Include="Features/Gacha/GachaStatsCard.xaml" />
+    <Page Include="Features/Gacha/ZZZGachaStatsCard.xaml" />
+    <Page Include="Features/Screenshot/ScreenshotPage.xaml" />
+    <Page Include="Features/Screenshot/ImageViewWindow2.xaml" />
+    <Page Include="Features/Gacha/GachaLogPage.xaml" />
+    <Page Include="Features/Gacha/GenshinBeyondGachaPage.xaml" />
+    <Page Include="Features/GameRecord/GameRecordPage.xaml" />
+    <Page Include="Features/GameRecord/BBSWebBridgeWindow.xaml" />
+    <Compile Include="Helpers/FileDialogHelper.cs" />
+    <Compile Include="Helpers/LinuxFileDialogCommand.cs" />
+    <Page Include="Features/SelfQuery/SelfQueryPage.xaml" />
+    <Page Include="Features/Setting/*.xaml" />
+    <Page Remove="Features/Setting/HotkeyInput.xaml" />
+    <Page Include="Features/Passport/HypLoginWindow.xaml" />
+    <Page Include="Features/Background/BackgroundViewWindow.xaml" />
+    <Page Include="Features/GameInstall/InstallGameDialog.xaml" />
+    <Page Include="Features/GameInstall/PreDownloadDialog.xaml" />
+    <Page Include="Features/GameSelector/FindGamesDialog.xaml" />
+    <Page Include="Features/GameSelector/LauncherConfigSettingDialog.xaml" />
+    <Page Include="Features/GameLauncher/GameLauncherSettingDialog.xaml" />
+    <Page Include="Features/GameLauncher/GameNoticeWindow.xaml" />
+    <Page Include="Features/Update/UpdateWindow.xaml" />
+    <Page Include="Features/Gacha/DeleteGachaLogDialog.xaml" />
+    <Page Include="Features/PlayTime/PlayTimeStatsDialog.xaml" />
+    <Page Include="Features/Background/BackgroundViewPage.xaml" />
+    <Page Include="Features/GameInstall/PreMerge/PreMergeWindow.xaml" />
+    <Page Include="Features/Gacha/ZZZGachaToolbox/ZZZGachaInfoWindow.xaml" />
+    <Page Include="Controls/ColorRectChart.xaml" />
+    <Page Include="Controls/ColorfulTextBlock.xaml" />
+    <Page Remove="Features/Screenshot/ScreenCaptureInfoWindow.xaml" />
+    <Page Include="Features/GameRecord/Genshin/TravelersDiaryPage.xaml" />
+    <Page Include="Features/GameRecord/Genshin/SpiralAbyssPage.xaml" />
+    <Page Include="Features/GameRecord/Genshin/ImaginariumTheaterPage.xaml" />
+    <Page Include="Features/GameRecord/Genshin/StygianOnslaughtPage.xaml" />
+    <Page Include="Features/GameRecord/StarRail/TrailblazeCalendarPage.xaml" />
+    <Page Include="Features/GameRecord/StarRail/SimulatedUniversePage.xaml" />
+    <Page Include="Features/GameRecord/StarRail/ForgottenHallPage.xaml" />
+    <Page Include="Features/GameRecord/StarRail/PureFictionPage.xaml" />
+    <Page Include="Features/GameRecord/StarRail/ApocalypticShadowPage.xaml" />
+    <Page Include="Features/GameRecord/StarRail/ChallengePeakPage.xaml" />
+    <Page Include="Features/GameRecord/ZZZ/InterKnotMonthlyReportPage.xaml" />
+    <Page Include="Features/GameRecord/ZZZ/ShiyuDefensePage.xaml" />
+    <Page Include="Features/GameRecord/ZZZ/DeadlyAssaultPage.xaml" />
+    <ProjectReference Include="../Starward.Core/Starward.Core.csproj" />
+    <ProjectReference Include="../Starward.GameInstall/Starward.GameInstall.csproj" />
+    <ProjectReference Include="../Starward.Language/Starward.Language.csproj" />
+    <ProjectReference Include="../Starward.Setup.Core/Starward.Setup.Core.csproj" />
+    <ProjectReference Include="../../tools/UnoMediaPlayerPatch/UnoMediaPlayerPatch.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <Target Name="PatchUnoX11MediaPlayer" AfterTargets="Build" Condition="'$(TargetFramework)' == 'net11.0-desktop' and Exists('$(TargetDir)Uno.UI.MediaPlayer.Skia.X11.dll')">
+    <Exec Command="dotnet &quot;$(MSBuildThisFileDirectory)../../tools/UnoMediaPlayerPatch/bin/$(Configuration)/net11.0/UnoMediaPlayerPatch.dll&quot; &quot;$(TargetDir)Uno.UI.MediaPlayer.Skia.X11.dll&quot;" />
+  </Target>
 </Project>

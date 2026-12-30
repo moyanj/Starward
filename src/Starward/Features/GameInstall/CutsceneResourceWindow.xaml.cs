@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.Web.WebView2.Core;
@@ -6,11 +6,13 @@ using Starward.Core;
 using Starward.Core.HoYoPlay;
 using Starward.Features.GameLauncher;
 using Starward.GameInstall;
+using Starward.GameInstall.HotUpdate;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
@@ -29,11 +31,12 @@ public sealed partial class CutsceneResourceWindow : WindowBase
     private readonly GameInstallService _gameInstallService = AppConfig.GetService<GameInstallService>();
 
 
-    public GameId CurrentGameId { get; set; }
+    public GameId CurrentGameId { get; }
 
 
-    public CutsceneResourceWindow()
+    public CutsceneResourceWindow(GameId currentGameId)
     {
+        CurrentGameId = currentGameId;
         InitializeComponent();
         InitializeWindow();
     }
@@ -47,15 +50,29 @@ public sealed partial class CutsceneResourceWindow : WindowBase
         RootGrid.RequestedTheme = ShouldAppsUseDarkMode() ? ElementTheme.Dark : ElementTheme.Light;
         AdaptTitleBarButtonColorToActuallTheme();
         SetIcon();
+#if WINDOWS
         DisplayArea display = DisplayArea.GetFromWindowId(MainWindowId, DisplayAreaFallback.Nearest);
         int height = (int)(display.WorkArea.Height / UIScale * 0.9);
         CenterInScreen(624, Math.Min(height, 1000));
+#else
+        AppWindow.Resize(new Windows.Graphics.SizeInt32 { Width = 624, Height = 900 });
+#endif
+    }
+
+
+
+    public override void Show()
+    {
+        base.Show();
+#if !WINDOWS
+        // X11 must map the native window before client-side placement.
+        CenterInScreen();
+#endif
     }
 
 
 
     private CancellationTokenSource _cancellationTokenSource = new CancellationTokenSource();
-
 
     private CancellationToken CloseCancellationToken => _cancellationTokenSource.Token;
 
@@ -73,9 +90,14 @@ public sealed partial class CutsceneResourceWindow : WindowBase
                 return;
             }
             await webview.EnsureCoreWebView2Async();
+#if WINDOWS
             webview.CoreWebView2.Profile.PreferredColorScheme = ShouldAppsUseDarkMode() ? CoreWebView2PreferredColorScheme.Dark : CoreWebView2PreferredColorScheme.Light;
             webview.CoreWebView2.WebResourceRequested += CoreWebView2_WebResourceRequested;
             webview.CoreWebView2.AddWebResourceRequestedFilter("https://starward.local/*", CoreWebView2WebResourceContext.All);
+#else
+            webview.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
+            webview.CoreWebView2.NavigationCompleted += CoreWebView2_NavigationCompleted;
+#endif
             var branch = await _hoyoPlayService.GetGameBranchAsync(CurrentGameId, CloseCancellationToken);
             string rel = CurrentGameId.GameBiz.IsChinaServer() ? "CNRELWin" : "OSRELWin";
             string lang = LanguageUtil.FilterLanguage(CultureInfo.CurrentUICulture.Name);
@@ -97,7 +119,12 @@ public sealed partial class CutsceneResourceWindow : WindowBase
         {
             RootGrid.Loaded -= RootGrid_Loaded;
             RootGrid.Unloaded -= RootGrid_Unloaded;
+#if WINDOWS
             webview.CoreWebView2.WebResourceRequested -= CoreWebView2_WebResourceRequested;
+#else
+            webview.CoreWebView2.WebMessageReceived -= CoreWebView2_WebMessageReceived;
+            webview.CoreWebView2.NavigationCompleted -= CoreWebView2_NavigationCompleted;
+#endif
             _cancellationTokenSource.Cancel();
             if (_progress is not null && _progress.State is not RunnerState.Stop and not RunnerState.Finish)
             {
@@ -109,9 +136,9 @@ public sealed partial class CutsceneResourceWindow : WindowBase
 
 
 
-    private const string CNVideoPath = @"YuanShen_Data\StreamingAssets\VideoAssets\StandaloneWindows64";
+    private const string CNVideoPath = "YuanShen_Data/StreamingAssets/VideoAssets/StandaloneWindows64";
 
-    private const string OSVideoPath = @"GenshinImpact_Data\StreamingAssets\VideoAssets\StandaloneWindows64";
+    private const string OSVideoPath = "GenshinImpact_Data/StreamingAssets/VideoAssets/StandaloneWindows64";
 
     private const string CorsHeaders = """
         Access-Control-Allow-Origin: *
@@ -130,6 +157,155 @@ public sealed partial class CutsceneResourceWindow : WindowBase
         Content-Type: application/json
         """;
 
+
+
+#if !WINDOWS
+    private bool _linuxBridgeInstalled;
+
+    private static readonly string[] AllowedCutscenePageHosts = ["starward-static.scighost.com"];
+    private const int MaxBridgeRequestId = 1_000_000;
+    private const int MaxBridgeRequestBodyLength = 64 * 1024;
+
+    private async void CoreWebView2_NavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
+    {
+        if (!args.IsSuccess || _linuxBridgeInstalled || !IsCutscenePageSource(sender.Source))
+        {
+            return;
+        }
+
+        _linuxBridgeInstalled = true;
+        try
+        {
+            await Task.Delay(500, CloseCancellationToken);
+            await sender.ExecuteScriptAsync("""
+                (() => {
+                    const originalFetch = window.fetch.bind(window);
+                    const pending = new Map();
+                    let nextId = 0;
+                    window.__starwardBridgeResolve = (id, body) => {
+                        const resolve = pending.get(id);
+                        if (!resolve) return;
+                        pending.delete(id);
+                        resolve(new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } }));
+                    };
+                    window.fetch = (input, init) => {
+                        const url = typeof input === 'string' ? input : input.url;
+                        if (!url.startsWith('https://starward.local/api/cutscene/')) return originalFetch(input, init);
+                        const request = new Request(input, init);
+                        const id = ++nextId;
+                        return request.clone().text().then(body => new Promise((resolve, reject) => {
+                            pending.set(id, resolve);
+                            try {
+                                window.webkit.messageHandlers.unoWebView.postMessage(JSON.stringify({
+                                    id,
+                                    path: new URL(request.url).pathname,
+                                    method: request.method,
+                                    body
+                                }));
+                            } catch (error) {
+                                pending.delete(id);
+                                reject(error);
+                            }
+                        }));
+                    };
+                    const retryTimer = setInterval(() => {
+                        const retry = [...document.querySelectorAll('button')]
+                            .find(button => button.innerText.trim().toLowerCase() === 'retry');
+                        if (retry) {
+                            clearInterval(retryTimer);
+                            retry.click();
+                        }
+                    }, 200);
+                    setTimeout(() => clearInterval(retryTimer), 10000);
+                })();
+                """);
+        }
+        catch (OperationCanceledException) when (CloseCancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Install Linux cutscene WebView bridge.");
+        }
+    }
+
+
+
+    private async void CoreWebView2_WebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
+    {
+        int id = 0;
+        try
+        {
+            if (!IsCutscenePageSource(sender.Source))
+            {
+                _logger.LogWarning("Ignore cutscene WebView message from an untrusted source: {Source}", sender.Source);
+                return;
+            }
+
+            using JsonDocument document = JsonDocument.Parse(args.TryGetWebMessageAsString());
+            JsonElement request = document.RootElement;
+            if (request.ValueKind is not JsonValueKind.Object)
+            {
+                throw new JsonException("The cutscene WebView message must be a JSON object.");
+            }
+            id = request.GetProperty("id").GetInt32();
+            if (id is <= 0 or > MaxBridgeRequestId)
+            {
+                throw new JsonException("The cutscene WebView message id is outside the allowed range.");
+            }
+            string path = request.GetProperty("path").GetString() ?? string.Empty;
+            string method = request.GetProperty("method").GetString() ?? string.Empty;
+            string body = request.TryGetProperty("body", out JsonElement bodyElement) ? bodyElement.GetString() ?? string.Empty : string.Empty;
+            if (body.Length > MaxBridgeRequestBodyLength)
+            {
+                throw new JsonException("The cutscene WebView request body exceeds the allowed size.");
+            }
+
+            string response;
+            if (path == "/api/cutscene/listfile" && method == "GET")
+            {
+                string folder = Path.Combine(_gameInstallPath, CurrentGameId.GameBiz.IsChinaServer() ? CNVideoPath : OSVideoPath);
+                string[] files = Directory.Exists(folder)
+                    ? Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(Path.GetFileName).Where(static name => name is not null).ToArray()!
+                    : [];
+                response = JsonSerializer.Serialize(files);
+            }
+            else if (path == "/api/cutscene/progress" && method == "GET")
+            {
+                response = Encoding.UTF8.GetString(GetProgress().ToBytes());
+            }
+            else if (path == "/api/cutscene/update" && method == "POST")
+            {
+                List<string> files = JsonSerializer.Deserialize<List<string>>(body) ?? [];
+                response = Encoding.UTF8.GetString((await UpdateCutsceneAsync(files)).ToBytes());
+            }
+            else
+            {
+                response = Encoding.UTF8.GetString(ApiResult.Fail("Unsupported cutscene request.").ToBytes());
+            }
+
+            await sender.ExecuteScriptAsync($"window.__starwardBridgeResolve({id}, {JsonSerializer.Serialize(response)});");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Linux cutscene WebMessage request failed.");
+            if (id != 0)
+            {
+                string response = JsonSerializer.Serialize(Encoding.UTF8.GetString(ApiResult.Fail(ex.Message).ToBytes()));
+                await sender.ExecuteScriptAsync($"window.__starwardBridgeResolve({id}, {response});");
+            }
+        }
+    }
+
+
+
+    private static bool IsCutscenePageSource(string? source)
+    {
+        return Uri.TryCreate(source, UriKind.Absolute, out Uri? uri)
+            && uri.Scheme == Uri.UriSchemeHttps
+            && AllowedCutscenePageHosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase);
+    }
+#endif
 
 
     private async void CoreWebView2_WebResourceRequested(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs args)
@@ -186,7 +362,15 @@ public sealed partial class CutsceneResourceWindow : WindowBase
     {
         try
         {
-            blockList = blockList.Where(x => x.Contains("VideoAssets/StandaloneWindows64") && !x.Contains("..")).ToList();
+            List<string> validatedBlockList = blockList
+                .Where(x => CutscenePathHelper.TryResolve(_gameInstallPath, x, out _, out _))
+                .ToList();
+            if (validatedBlockList.Count != blockList.Count)
+            {
+                return ApiResult.Fail("The cutscene selection contains an invalid path.");
+            }
+
+            blockList = validatedBlockList;
             _progress = await _gameInstallService.UpdateCutsceneAsync(CurrentGameId, _gameInstallPath, blockList, CloseCancellationToken);
             if (_progress != null)
             {

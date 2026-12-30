@@ -24,6 +24,7 @@ public sealed partial class StartGameButton : UserControl
     public StartGameButton()
     {
         this.InitializeComponent();
+        UpdateActionButtonState();
         this.ActualThemeChanged += StartGameButton_ActualThemeChanged;
     }
 
@@ -61,6 +62,7 @@ public sealed partial class StartGameButton : UserControl
 
     public string StartGameButtonText => GameState switch
     {
+        GameState.None => Lang.PreMergeWindow_Loading,
         GameState.StartGame => Lang.LauncherPage_StartGame,
         GameState.GameIsRunning => RunningGameTime ?? Lang.LauncherPage_GameIsRunning,
         GameState.InstallGame => Lang.LauncherPage_InstallGame,
@@ -101,13 +103,15 @@ public sealed partial class StartGameButton : UserControl
     }
 
 
-    public Brush ActionButtonForeground => (Button_GameAction.IsEnabled, IsAccentColorBackgroundVisible, ActionButtonPointerOver) switch
-    {
-        (false, _, _) => TextOnAccentFillColorDisabled,
-        (true, false, true) => AccentFillColorDefaultBrush,
-        (true, false, false) => TextOnAccentFillColorDisabled,
-        _ => TextOnAccentFillColorPrimaryBrush
-    };
+    public Brush ActionButtonForeground => GameState is GameState.None
+        ? (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"]
+        : (Button_GameAction.IsEnabled, IsAccentColorBackgroundVisible, ActionButtonPointerOver) switch
+        {
+            (false, _, _) => TextOnAccentFillColorDisabled,
+            (true, false, true) => AccentFillColorDefaultBrush,
+            (true, false, false) => TextOnAccentFillColorDisabled,
+            _ => TextOnAccentFillColorPrimaryBrush
+        };
 
 
     public Brush SettingButtonForeground => (IsAccentColorBackgroundVisible, SettingButtonPointerOver) switch
@@ -121,7 +125,7 @@ public sealed partial class StartGameButton : UserControl
 
     private void UpdateActionButtonState()
     {
-        Button_GameAction.IsEnabled = GameState is not GameState.GameIsRunning and not GameState.ComingSoon;
+        Button_GameAction.IsEnabled = GameState is not GameState.None and not GameState.GameIsRunning and not GameState.ComingSoon;
         OnPropertyChanged(nameof(GameStateIsInstalling));
         if (GameStateIsInstalling)
         {

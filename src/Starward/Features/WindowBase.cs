@@ -1,217 +1,107 @@
-﻿using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using System;
 using System.Runtime.InteropServices;
-using Vanara.PInvoke;
 using Windows.Graphics;
 using Windows.UI;
 
 namespace Starward.Features;
 
+/// <summary>
+/// Cross-platform Uno window behavior shared by upstream feature windows.
+/// Native placement, decorations and focus are left to the desktop compositor.
+/// </summary>
 public abstract partial class WindowBase : Window
 {
-
-
-    public IntPtr WindowHandle { get; private init; }
-
-    private IntPtr InputSiteHandle { get; init; }
-
-
-    public double UIScale => User32.GetDpiForWindow(WindowHandle) / 96d;
-
-
     public static Microsoft.UI.WindowId MainWindowId { get; protected set; }
 
+    /// <summary>Uno desktop currently reports logical coordinates; compositor scaling is applied by the platform.</summary>
+    public double UIScale => 1d;
 
-
-    public WindowBase()
+    protected WindowBase()
     {
-        WindowHandle = (IntPtr)AppWindow.Id.Value;
-        HWND bridge = (IntPtr)User32.FindWindowEx(WindowHandle, IntPtr.Zero, "Microsoft.UI.Content.DesktopChildSiteBridge", null);
-        InputSiteHandle = (IntPtr)User32.FindWindowEx(bridge, IntPtr.Zero, "InputSiteWindowClass", null);
-        windowSubclassProc = new(WindowSubclassProc);
-        inputSiteSubclassProc = new(InputSiteSubclassProc);
-        ComCtl32.SetWindowSubclass(WindowHandle, windowSubclassProc, 1001, IntPtr.Zero);
-        ComCtl32.SetWindowSubclass(InputSiteHandle, inputSiteSubclassProc, 1002, IntPtr.Zero);
     }
-
-
-
-
-    #region Message Loop
-
-
-
-    private readonly ComCtl32.SUBCLASSPROC windowSubclassProc;
-
-    private readonly ComCtl32.SUBCLASSPROC inputSiteSubclassProc;
-
-
-
-    protected virtual unsafe IntPtr WindowSubclassProc(HWND hWnd, uint uMsg, IntPtr wParam, IntPtr lParam, nuint uIdSubclass, IntPtr dwRefData)
-    {
-        return ComCtl32.DefSubclassProc(hWnd, uMsg, wParam, lParam);
-    }
-
-
-
-    protected virtual unsafe IntPtr InputSiteSubclassProc(HWND hWnd, uint uMsg, IntPtr wParam, IntPtr lParam, nuint uIdSubclass, IntPtr dwRefData)
-    {
-        return ComCtl32.DefSubclassProc(hWnd, uMsg, wParam, lParam);
-    }
-
-
-
-
-    #endregion
-
-
-
-
-    #region Window Method
-
-
 
     public virtual void Show()
     {
-        AppWindow.Show(true);
-        AppWindow.MoveInZOrderAtTop();
-        User32.ShowWindow(WindowHandle, ShowWindowCommand.SW_SHOWNORMAL);
-        User32.SetForegroundWindow(WindowHandle);
+        Activate();
     }
 
-
-
-    public virtual void Hide()
-    {
-        AppWindow.Hide();
-    }
-
-
+    public virtual void Hide() => AppWindow.Hide();
 
     public virtual void Minimize()
     {
-        User32.ShowWindow(WindowHandle, ShowWindowCommand.SW_MINIMIZE);
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.Minimize();
+        }
     }
-
-
 
     public virtual void CenterInScreen(int? width = null, int? height = null)
     {
-        width = width <= 0 ? null : width;
-        height = height <= 0 ? null : height;
-        Microsoft.UI.WindowId windowId = MainWindowId.Value == 0 ? AppWindow.Id : MainWindowId;
-        DisplayArea display = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Nearest);
-        double scale = UIScale;
-        int w = (int)((width * scale) ?? AppWindow.Size.Width);
-        int h = (int)((height * scale) ?? AppWindow.Size.Height);
-        int x = display.WorkArea.X + (display.WorkArea.Width - w) / 2;
-        int y = display.WorkArea.Y + (display.WorkArea.Height - h) / 2;
-        AppWindow.MoveAndResize(new RectInt32(x, y, w, h));
+        SizeInt32 currentSize = AppWindow.Size;
+        int targetWidth = width is > 0 ? width.Value : currentSize.Width;
+        int targetHeight = height is > 0 ? height.Value : currentSize.Height;
+        if (!X11WindowPlacement.TryGetScreenSize(out int screenWidth, out int screenHeight))
+        {
+            AppWindow.Resize(new SizeInt32 { Width = targetWidth, Height = targetHeight });
+            return;
+        }
+
+        int x = (screenWidth - targetWidth) / 2;
+        int y = (screenHeight - targetHeight) / 2;
+        AppWindow.Move(new PointInt32 { X = x, Y = y });
+        AppWindow.Resize(new SizeInt32 { Width = targetWidth, Height = targetHeight });
     }
-
-
 
     public void SetIcon(string? iconPath = null)
     {
-        if (string.IsNullOrWhiteSpace(iconPath))
-        {
-            nint hInstance = Kernel32.GetModuleHandle(null).DangerousGetHandle();
-            nint hIcon = User32.LoadIcon(hInstance, "#32512").DangerousGetHandle();
-            AppWindow.SetIcon(Win32Interop.GetIconIdFromIcon(hIcon));
-        }
-        else
+        if (!string.IsNullOrWhiteSpace(iconPath))
         {
             AppWindow.SetIcon(iconPath);
         }
     }
 
-
-
-    #endregion
-
-
-
-
-    #region Theme
-
-
-
-    public void SetDragRectangles(params RectInt32[] value)
+    public void SetDragRectangles(params RectInt32[] rectangles)
     {
-        if (AppWindowTitleBar.IsCustomizationSupported() && AppWindow.TitleBar.ExtendsContentIntoTitleBar == true)
+        if (AppWindow.TitleBar.ExtendsContentIntoTitleBar)
         {
-            AppWindow.TitleBar.SetDragRectangles(value);
+            AppWindow.TitleBar.SetDragRectangles(rectangles);
         }
     }
-
 
     public void AdaptTitleBarButtonColorToActuallTheme()
     {
-        if (AppWindowTitleBar.IsCustomizationSupported() && AppWindow.TitleBar.ExtendsContentIntoTitleBar == true)
+        if (Content is not FrameworkElement element || !AppWindow.TitleBar.ExtendsContentIntoTitleBar)
         {
-            var titleBar = AppWindow.TitleBar;
-            titleBar.ButtonBackgroundColor = Colors.Transparent;
-            titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-            if (Content is FrameworkElement element)
-            {
-                switch (element.ActualTheme)
-                {
-                    case ElementTheme.Default:
-                        break;
-                    case ElementTheme.Light:
-                        titleBar.ButtonForegroundColor = Colors.Black;
-                        titleBar.ButtonHoverForegroundColor = Colors.Black;
-                        titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0x20, 0x00, 0x00, 0x00);
-                        titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0xFF, 0x99, 0x99, 0x99);
-                        break;
-                    case ElementTheme.Dark:
-                        titleBar.ButtonForegroundColor = Colors.White;
-                        titleBar.ButtonHoverForegroundColor = Colors.White;
-                        titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0x20, 0xFF, 0xFF, 0xFF);
-                        titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0xFF, 0x99, 0x99, 0x99);
-                        break;
-                    default:
-                        break;
-                }
-            }
+            return;
+        }
+
+        Color transparent = Color.FromArgb(0, 0, 0, 0);
+        AppWindow.TitleBar.ButtonBackgroundColor = transparent;
+        AppWindow.TitleBar.ButtonInactiveBackgroundColor = transparent;
+        if (element.ActualTheme == ElementTheme.Light)
+        {
+            AppWindow.TitleBar.ButtonForegroundColor = Color.FromArgb(255, 0, 0, 0);
+        }
+        else if (element.ActualTheme == ElementTheme.Dark)
+        {
+            AppWindow.TitleBar.ButtonForegroundColor = Color.FromArgb(255, 255, 255, 255);
         }
     }
-
-
 
     public virtual void ChangeAccentColor(Color? backColor = null, Color? foreColor = null)
     {
-        if (Content is FrameworkElement element)
+        if (Content is not FrameworkElement element)
         {
-            if (element.ActualTheme is ElementTheme.Dark)
-            {
-                element.RequestedTheme = ElementTheme.Light;
-                element.RequestedTheme = ElementTheme.Dark;
-            }
-            if (element.ActualTheme is ElementTheme.Light)
-            {
-                element.RequestedTheme = ElementTheme.Dark;
-                element.RequestedTheme = ElementTheme.Light;
-            }
+            return;
         }
+
+        element.RequestedTheme = element.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+        element.RequestedTheme = ElementTheme.Default;
     }
 
+    protected static bool ShouldAppsUseDarkMode() => Application.Current.RequestedTheme == ApplicationTheme.Dark;
 
-
-    [return: MarshalAs(UnmanagedType.Bool)]
-    [LibraryImport("uxtheme.dll", EntryPoint = "#132", SetLastError = true)]
-    protected static partial bool ShouldAppsUseDarkMode();
-
-
-    [return: MarshalAs(UnmanagedType.Bool)]
-    [LibraryImport("uxtheme.dll", EntryPoint = "#138", SetLastError = true)]
-    protected static partial bool ShouldSystemUseDarkMode();
-
-
-
-    #endregion
-
-
+    protected static bool ShouldSystemUseDarkMode() => Application.Current.RequestedTheme == ApplicationTheme.Dark;
 }

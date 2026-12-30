@@ -1,123 +1,78 @@
-﻿using Microsoft.Extensions.Logging;
-using Microsoft.Win32;
+using CommunityToolkit.Mvvm.Messaging;
+using Microsoft.Extensions.Logging;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
 using Starward.Features.GameLauncher;
+using Starward.Features.Passport;
 using Starward.Features.PlayTime;
-using System;
-using System.IO;
-using System.Threading.Tasks;
 using System.Web;
-using Vanara.PInvoke;
 
 namespace Starward.Features.UrlProtocol;
 
-internal class UrlProtocolService
+/// <summary>Dispatches desktop URI activations to the existing Starward workflows.</summary>
+internal static class UrlProtocolService
 {
-
-
-
-    public static void RegisterProtocol()
-    {
-        UnregisterProtocol();
-        string exe;
-        if (AppConfig.IsPortable)
-        {
-            exe = AppConfig.StarwardPortableLauncherExecutePath ?? Path.Join(Path.GetDirectoryName(AppContext.BaseDirectory.TrimEnd('\\', '/')), "Starward.exe");
-        }
-        else
-        {
-            exe = AppConfig.StarwardExecutePath;
-        }
-        string command = $"""
-            "{exe}" "%1"
-            """;
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\Starward", "", "URL:Starward Protocol");
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\Starward", "URL Protocol", "");
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\Starward\DefaultIcon", "", "Starward.exe,1");
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\Starward\Shell\Open\Command", "", command);
-    }
-
-
-    public static void RegisterHypLoginProtocol()
-    {
-        UnregisterHypLoginProtocol();
-        string exe = AppConfig.StarwardExecutePath;
-        string command = $"""
-            "{exe}" "%1"
-            """;
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-hyp-login", "", "URL:Starward Protocol");
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-hyp-login", "URL Protocol", "");
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-hyp-login\DefaultIcon", "", "Starward.exe,1");
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-hyp-login\Shell\Open\Command", "", command);
-    }
-
-
-
-    public static void UnregisterHypLoginProtocol()
-    {
-        Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\starward-hyp-login", false);
-    }
-
-
-    public static void UnregisterProtocol()
-    {
-        Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\Starward", false);
-    }
-
-
-
     public static async Task<bool> HandleUrlProtocolAsync(string url)
     {
-        var log = AppConfig.GetLogger<UrlProtocolService>();
+        ILogger logger = AppConfig.GetLogger<App>();
         try
         {
-            if (Uri.TryCreate(url, UriKind.RelativeOrAbsolute, out Uri? uri))
+            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri))
             {
-                if (uri.Host is "startgame")
+                return false;
+            }
+
+            if (uri.Scheme.Equals("starward-hyp-login", StringComparison.OrdinalIgnoreCase))
+            {
+                if (uri.Host.Equals("thirdLogin", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (GameBiz.TryParse(uri.AbsolutePath.Trim('/'), out GameBiz biz) && GameId.FromGameBiz(biz) is GameId gameId)
-                    {
-                        var kvs = HttpUtility.ParseQueryString(uri.Query);
-                        string? installPath = kvs["install_path"];
-                        await AppConfig.GetService<GameLauncherService>().StartGameAsync(gameId, installPath);
-                    }
-                    else
-                    {
-                        throw new ArgumentException($"Cannot parse the game_biz \"{uri.AbsolutePath.Trim('/')}\".");
-                    }
+                    WeakReferenceMessenger.Default.Send(new HypThirdPartyLoginMessage(url));
                     return true;
                 }
-                if (uri.Host is "playtime")
+                return false;
+            }
+
+            if (!uri.Scheme.Equals("starward", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var query = HttpUtility.ParseQueryString(uri.Query);
+            if (uri.Host.Equals("startgame", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!GameBiz.TryParse(uri.AbsolutePath.Trim('/'), out GameBiz biz)
+                    || GameId.FromGameBiz(biz) is not GameId gameId)
                 {
-                    if (GameBiz.TryParse(uri.AbsolutePath.Trim('/'), out GameBiz biz) && GameId.FromGameBiz(biz) is GameId gameId)
-                    {
-                        var kvs = HttpUtility.ParseQueryString(uri.Query);
-                        if (int.TryParse(kvs["pid"], out int pid))
-                        {
-                            await AppConfig.GetService<PlayTimeRecordService>().StartProcessToLogAsync(gameId, pid);
-                        }
-                        else
-                        {
-                            await AppConfig.GetService<PlayTimeRecordService>().StartProcessToLogAsync(gameId);
-                        }
-                    }
-                    else
-                    {
-                        throw new ArgumentException($"Cannot parse the game_biz \"{uri.AbsolutePath.Trim('/')}\".");
-                    }
-                    return true;
+                    throw new ArgumentException($"Cannot parse the game_biz \"{uri.AbsolutePath.Trim('/')}\".");
                 }
+                await AppConfig.GetService<GameLauncherService>().StartGameAsync(gameId, query["install_path"]);
+                return true;
+            }
+
+            if (uri.Host.Equals("playtime", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!GameBiz.TryParse(uri.AbsolutePath.Trim('/'), out GameBiz biz)
+                    || GameId.FromGameBiz(biz) is not GameId gameId)
+                {
+                    throw new ArgumentException($"Cannot parse the game_biz \"{uri.AbsolutePath.Trim('/')}\".");
+                }
+                PlayTimeRecordService service = AppConfig.GetService<PlayTimeRecordService>();
+                if (int.TryParse(query["pid"], out int pid))
+                {
+                    await service.StartProcessToLogAsync(gameId, pid);
+                }
+                else
+                {
+                    await service.StartProcessToLogAsync(gameId);
+                }
+                return true;
             }
         }
         catch (Exception ex)
         {
-            log.LogError(ex, "Handle url protocol");
-            User32.MessageBox(HWND.NULL, ex.Message, "Starward");
+            logger.LogError(ex, "Handle URL protocol {Url}", url);
             return true;
         }
         return false;
     }
-
-
 }

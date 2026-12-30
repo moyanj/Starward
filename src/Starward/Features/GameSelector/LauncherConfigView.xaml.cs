@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.WinUI;
@@ -93,6 +93,11 @@ public sealed partial class LauncherConfigView : UserControl
             ReservationView.SelectedMedia = null;
             ReservationView.IsHitTestVisible = false;
             ReservationView.Opacity = 0;
+        }
+        else if (OperatingSystem.IsLinux() && MainView.Current?.CurrentGameId is null)
+        {
+            // Keep the only usable game-selection surface open until the user selects a game.
+            return;
         }
         else
         {
@@ -284,34 +289,43 @@ public sealed partial class LauncherConfigView : UserControl
             var oldDict = dapper.Query<GameFileItem>("SELECT * FROM GameFile WHERE GameId = @Id;", new { model.GameId.Id }).ToDictionary(x => x.Path);
 
             List<GameFileItem> upserts = new();
-            if (new DriveInfo(model.InstallPath).DriveFormat is "NTFS" or "ReFS")
+            if (FileSystemAdapter.SupportsHardLinks(model.InstallPath))
             {
                 ulong volumeSerialNumber;
-                using (Kernel32.SafeHFILE volumeHandle = Kernel32.CreateFile(
-                    model.InstallPath,
-                    Kernel32.FileAccess.GENERIC_READ,
-                    FileShare.ReadWrite | FileShare.Delete,
-                    null,
-                    FileMode.Open,
-                    FileFlagsAndAttributes.FILE_FLAG_BACKUP_SEMANTICS,
-                    HFILE.NULL))
+                if (OperatingSystem.IsWindows())
                 {
-                    var volumeInfo = Kernel32.GetFileInformationByHandleEx<Kernel32.FILE_ID_INFO>(volumeHandle, Kernel32.FILE_INFO_BY_HANDLE_CLASS.FileIdInfo);
-                    volumeSerialNumber = volumeInfo.VolumeSerialNumber;
+                    using Kernel32.SafeHFILE volumeHandle = Kernel32.CreateFile(
+                        model.InstallPath,
+                        Kernel32.FileAccess.GENERIC_READ,
+                        FileShare.ReadWrite | FileShare.Delete,
+                        null,
+                        FileMode.Open,
+                        FileFlagsAndAttributes.FILE_FLAG_BACKUP_SEMANTICS,
+                        HFILE.NULL);
+                    volumeSerialNumber = Kernel32.GetFileInformationByHandleEx<Kernel32.FILE_ID_INFO>(volumeHandle, Kernel32.FILE_INFO_BY_HANDLE_CLASS.FileIdInfo).VolumeSerialNumber;
                 }
+                else if (!FileSystemAdapter.TryGetFileIdentity(model.InstallPath, out volumeSerialNumber, out _, out _))
+                {
+                    _logger.LogWarning("Unable to read volume identity for game install path {InstallPath}; hard-link accounting will be unavailable.", model.InstallPath);
+                    volumeSerialNumber = 0;
+                }
+
                 var file = GetFilesFromFolder(model.InstallPath, cancellation);
-                foreach ((string Path, long LastWriteTime, long Size, Kernel32.FILE_ID_128 FileId) in file)
+                foreach ((string Path, long LastWriteTime, long Size, long FileIdLow, long FileIdHigh) in file)
                 {
                     cancellation.ThrowIfCancellationRequested();
                     if (oldDict.Remove(Path, out GameFileItem? oldItem))
                     {
-                        if (LastWriteTime != oldItem.LastWriteTime)
+                        if (LastWriteTime != oldItem.LastWriteTime || Size != oldItem.Size ||
+                            volumeSerialNumber != unchecked((ulong)oldItem.VolumeId) ||
+                            FileIdLow != oldItem.FileIdLow || FileIdHigh != oldItem.FileIdHigh)
                         {
                             oldItem.LastWriteTime = LastWriteTime;
                             oldItem.Size = Size;
                             oldItem.MD5 = null;
                             oldItem.VolumeSerialNumber = volumeSerialNumber;
-                            oldItem.FileId = FileId;
+                            oldItem.FileIdLow = FileIdLow;
+                            oldItem.FileIdHigh = FileIdHigh;
                             upserts.Add(oldItem);
                         }
                     }
@@ -324,7 +338,8 @@ public sealed partial class LauncherConfigView : UserControl
                             Size = Size,
                             LastWriteTime = LastWriteTime,
                             VolumeSerialNumber = volumeSerialNumber,
-                            FileId = FileId,
+                            FileIdLow = FileIdLow,
+                            FileIdHigh = FileIdHigh,
                         };
                         upserts.Add(newItem);
                     }
@@ -449,9 +464,10 @@ public sealed partial class LauncherConfigView : UserControl
     }
 
 
-    private List<(string Path, long LastWriteTime, long Size, Kernel32.FILE_ID_128 FileId)> GetFilesFromFolder(string path, CancellationToken cancellation)
+#if WINDOWS
+    private List<(string Path, long LastWriteTime, long Size, long FileIdLow, long FileIdHigh)> GetFilesFromFolder(string path, CancellationToken cancellation)
     {
-        List<(string Path, long LastWriteTime, long Size, Kernel32.FILE_ID_128 FileId)> files = new();
+        List<(string Path, long LastWriteTime, long Size, long FileIdLow, long FileIdHigh)> files = new();
         List<string> folders = [path, .. Directory.EnumerateDirectories(path, "*", SearchOption.AllDirectories)];
 
         const int bufferSize = 64 * 1024;
@@ -492,7 +508,8 @@ public sealed partial class LauncherConfigView : UserControl
                             if (name.Length > 0)
                             {
                                 long lastWriteTime = ((long)(uint)info.LastWriteTime.dwHighDateTime << 32) | (uint)info.LastWriteTime.dwLowDateTime;
-                                files.Add((System.IO.Path.Combine(folder, name), lastWriteTime, info.EndOfFile, info.FileId));
+                                var fileItem = new GameFileItem { FileId = info.FileId };
+                                files.Add((System.IO.Path.Combine(folder, name), lastWriteTime, info.EndOfFile, fileItem.FileIdLow, fileItem.FileIdHigh));
                             }
                         }
                         if (info.NextEntryOffset == 0)
@@ -510,6 +527,37 @@ public sealed partial class LauncherConfigView : UserControl
         }
         return files;
     }
+#else
+    private List<(string Path, long LastWriteTime, long Size, long FileIdLow, long FileIdHigh)> GetFilesFromFolder(string path, CancellationToken cancellation)
+    {
+        List<(string Path, long LastWriteTime, long Size, long FileIdLow, long FileIdHigh)> files = new();
+        foreach (string filePath in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+        {
+            cancellation.ThrowIfCancellationRequested();
+            try
+            {
+                FileInfo file = new(filePath);
+                if (FileSystemAdapter.TryGetFileIdentity(file.FullName, out _, out long fileIdLow, out long fileIdHigh))
+                {
+                    files.Add((file.FullName, file.LastWriteTimeUtc.ToFileTimeUtc(), file.Length, fileIdLow, fileIdHigh));
+                }
+                else
+                {
+                    _logger.LogDebug("Skipping file without a stable identity during storage accounting: {FilePath}", file.FullName);
+                }
+            }
+            catch (IOException ex)
+            {
+                _logger.LogDebug(ex, "Skipping inaccessible game file during storage accounting: {FilePath}", filePath);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                _logger.LogDebug(ex, "Skipping inaccessible game file during storage accounting: {FilePath}", filePath);
+            }
+        }
+        return files;
+    }
+#endif
 
 
     private void HandleGameInstallPathChangedMessage(object sender, GameInstallPathChangedMessage m)

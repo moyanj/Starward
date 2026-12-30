@@ -7,7 +7,6 @@
         xmlns:lang="using:Starward.Language"
         xmlns:local="using:Starward.Features.Screenshot"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:mgcux="using:Microsoft.Graphics.Canvas.UI.Xaml"
         xmlns:mxi="using:Microsoft.Xaml.Interactivity"
         xmlns:sc="using:Starward.Controls"
         xmlns:sf="using:Starward.Features"
@@ -238,9 +237,10 @@
                       VerticalScrollBarVisibility="Hidden"
                       VerticalScrollMode="Enabled"
                       ZoomMode="Enabled">
-            <mgcux:CanvasSwapChainPanel x:Name="CanvasSwapChainPanel_Image"
-                                        HorizontalAlignment="Center"
-                                        VerticalAlignment="Center" />
+            <Image x:Name="CanvasSwapChainPanel_Image"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   Stretch="Uniform" />
         </ScrollViewer>
 
 
@@ -659,10 +659,12 @@
                             <Run Text="{x:Bind SDRLuminance}" />
                             <Run Text="nits" />
                         </TextBlock>
-                        <Slider MinWidth="260"
+                        <Slider x:Name="Slider_SDRLuminance"
+                                MinWidth="260"
                                 Maximum="500"
                                 Minimum="100"
-                                Value="{x:Bind SDRLuminance, Mode=TwoWay}" />
+                                Value="{x:Bind SDRLuminance, Mode=TwoWay}"
+                                IsEnabled="False" />
                     </StackPanel>
                     <!--  导出图像  -->
                     <Button x:Name="Button_ExportImage"

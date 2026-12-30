@@ -30,6 +30,8 @@ namespace Starward.Features.GameLauncher;
 public sealed partial class GameLauncherSettingDialog : ContentDialogBase
 {
 
+    private static CutsceneResourceWindow? _cutsceneResourceWindow;
+
     private readonly ILogger<GameLauncherSettingDialog> _logger = AppConfig.GetLogger<GameLauncherSettingDialog>();
 
     private readonly HoYoPlayService _hoyoPlayService = AppConfig.GetService<HoYoPlayService>();
@@ -57,6 +59,7 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
 
     private void FlipView_Settings_Loaded(object sender, RoutedEventArgs e)
     {
+        UpdateSelectedSettingsPage();
         try
         {
             var grid = VisualTreeHelper.GetChild(FlipView_Settings, 0);
@@ -85,30 +88,35 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
     }
 
 
-    private void NavigationView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    private void FlipView_Settings_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        try
+        UpdateSelectedSettingsPage();
+    }
+
+
+    private void UpdateSelectedSettingsPage()
+    {
+        int selectedIndex = FlipView_Settings.SelectedIndex;
+        for (int index = 0; index < FlipView_Settings.Items.Count; index++)
         {
-            if (args.InvokedItemContainer?.Tag is string index && int.TryParse(index, out int target))
+            if (FlipView_Settings.ContainerFromIndex(index) is FrameworkElement page)
             {
-                int steps = target - FlipView_Settings.SelectedIndex;
-                if (steps > 0)
-                {
-                    for (int i = 0; i < steps; i++)
-                    {
-                        FlipView_Settings.SelectedIndex++;
-                    }
-                }
-                else
-                {
-                    for (int i = 0; i < -steps; i++)
-                    {
-                        FlipView_Settings.SelectedIndex--;
-                    }
-                }
+                page.Visibility = index == selectedIndex ? Visibility.Visible : Visibility.Collapsed;
             }
         }
-        catch { }
+    }
+
+
+    private void NavigationView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (args.InvokedItemContainer?.Tag is not string index || !int.TryParse(index, out int target))
+        {
+            return;
+        }
+        if (target >= 0 && target < FlipView_Settings.Items.Count)
+        {
+            FlipView_Settings.SelectedIndex = target;
+        }
     }
 
 
@@ -116,7 +124,7 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
     {
         CurrentGameBiz = CurrentGameId?.GameBiz ?? default;
         CheckCanRepairGame();
-        await InitializeBasicInfoAsync();
+        _ = InitializeBasicInfoAsync();
         InitializeStartArgument();
         InitializeCustomBg();
         await InitializeGraphicsSettingAsync();
@@ -969,7 +977,19 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
     [RelayCommand]
     private void OpenCutsceneWindow()
     {
-        new CutsceneResourceWindow() { CurrentGameId = CurrentGameId }.Show();
+        if (_cutsceneResourceWindow is null)
+        {
+            CutsceneResourceWindow window = new(CurrentGameId);
+            window.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_cutsceneResourceWindow, window))
+                {
+                    _cutsceneResourceWindow = null;
+                }
+            };
+            _cutsceneResourceWindow = window;
+        }
+        _cutsceneResourceWindow.Show();
     }
 
 

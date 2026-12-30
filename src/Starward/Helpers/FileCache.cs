@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Hashing;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Threading;
@@ -57,8 +56,9 @@ internal static class FileCache
     {
         try
         {
-            Directory.CreateDirectory(folder);
-            CacheFolder = folder;
+            string fullPath = Path.GetFullPath(folder);
+            Directory.CreateDirectory(fullPath);
+            CacheFolder = fullPath;
             return true;
         }
         catch (Exception ex)
@@ -74,7 +74,12 @@ internal static class FileCache
     {
         try
         {
-            return await _fusionCache.GetOrSetAsync(url, token => GetFromCacheOrDownloadAsync(url, token), token: cancellationToken).ConfigureAwait(false);
+            string cacheKey = GetMemoryCacheKey(url);
+            return await _fusionCache.GetOrSetAsync(cacheKey, token => GetFromCacheOrDownloadAsync(url, token), token: cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -109,7 +114,7 @@ internal static class FileCache
             }
             catch (HttpRequestException)
             {
-                if (i < RETRY_COUNT + 1)
+                if (i < RETRY_COUNT)
                 {
                     await Task.Delay(TimeSpan.FromMilliseconds(200 * (i + 1)), cancellationToken).ConfigureAwait(false);
                 }
@@ -119,40 +124,44 @@ internal static class FileCache
                 }
             }
         }
-        return null!;
+        throw new InvalidOperationException("File cache download completed without a result.");
     }
 
 
 
     private static async Task DownloadFileAsync(string url, string path, CancellationToken cancellationToken)
     {
-        string tmpPath = path + ".tmp";
-
-        using (FileStream fs = File.Open(tmpPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        string? directory = Path.GetDirectoryName(path);
+        if (directory is null)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Range = new RangeHeaderValue(fs.Length, null);
-            using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            if (response.Content.Headers.ContentRange is { From: > 0 } range)
-            {
-                fs.Position = range.From.Value;
-            }
-            else
-            {
-                fs.Position = 0;
-                fs.SetLength(0);
-            }
-            using var hs = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            await hs.CopyToAsync(fs, cancellationToken).ConfigureAwait(false);
-            await fs.FlushAsync(cancellationToken).ConfigureAwait(false);
+            throw new InvalidOperationException("File cache path has no parent directory.");
         }
 
-        File.Move(tmpPath, path, true);
+        Directory.CreateDirectory(directory);
+        string tmpPath = Path.Combine(directory, $".{Path.GetFileName(path)}.{Path.GetRandomFileName()}.tmp");
+        try
+        {
+            using (FileStream fs = new(tmpPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+                using var hs = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+                await hs.CopyToAsync(fs, cancellationToken).ConfigureAwait(false);
+                await fs.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(tmpPath, path, true);
+        }
+        finally
+        {
+            DeleteFileIfExists(tmpPath);
+        }
     }
 
 
-    private static string GetCacheFileName(string url)
+    internal static string GetCacheFileName(string url)
     {
         byte[] hashBytes = ArrayPool<byte>.Shared.Rent(24);
         try
@@ -169,11 +178,17 @@ internal static class FileCache
     }
 
 
-    public static async void DeleteCacheFile(string url)
+    private static string GetMemoryCacheKey(string url)
+    {
+        return $"{CacheFolder ?? "<uninitialized>"}\n{url}";
+    }
+
+
+    public static async Task DeleteCacheFile(string url)
     {
         try
         {
-            await _fusionCache.RemoveAsync(url).ConfigureAwait(false);
+            await _fusionCache.RemoveAsync(GetMemoryCacheKey(url)).ConfigureAwait(false);
             await Task.Run(() =>
             {
                 if (CacheFolder is null)

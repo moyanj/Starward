@@ -172,6 +172,12 @@ public sealed partial class ShiyuDefensePage : PageBase
     }
 
 
+    public static Visibility ElementWeaknessVisibility(int value)
+    {
+        return ElementWeaknessVisibility(value, -1);
+    }
+
+
 
     public static Visibility V1VersionVisibility(string value)
     {

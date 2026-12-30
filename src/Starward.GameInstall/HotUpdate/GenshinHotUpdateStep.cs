@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
@@ -6,7 +6,6 @@ using Starward.GameInstall.Service;
 using Starward.GameInstall.Step;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Vanara.PInvoke;
 
 namespace Starward.GameInstall.HotUpdate;
 
@@ -220,7 +219,7 @@ internal class GenshinHotUpdateStep : StepBase
         {
             string ctable_dat = Path.Combine(_persistentFolder, "ctable.dat");
             DeleteFileIfExists(ctable_dat);
-            if (!Kernel32.CreateHardLink(ctable_dat, ctable_streaming_data))
+            if (!FileSystemAdapter.CreateHardLink(ctable_dat, ctable_streaming_data))
             {
                 File.Copy(ctable_streaming_data, ctable_dat, true);
             }

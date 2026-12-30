@@ -23,13 +23,28 @@ public sealed partial class UIGF4GachaWindow : WindowBase
     private readonly ILogger<UIGF4GachaWindow> _logger = AppConfig.GetLogger<UIGF4GachaWindow>();
 
     private readonly UIGFGachaService _uigfGachaService = AppConfig.GetService<UIGFGachaService>();
-
-
+    private bool _hasRequestedCenter;
 
     public UIGF4GachaWindow()
     {
         this.InitializeComponent();
+        Activated += OnActivated;
         InitializeWindow();
+    }
+
+    private void OnActivated(object sender, WindowActivatedEventArgs args)
+    {
+        if (_hasRequestedCenter)
+        {
+            return;
+        }
+
+        _hasRequestedCenter = true;
+        DispatcherQueue.TryEnqueue(async () =>
+        {
+            await Task.Delay(200);
+            CenterInScreen(1200, 676);
+        });
     }
 
 
@@ -44,7 +59,6 @@ public sealed partial class UIGF4GachaWindow : WindowBase
         AdaptTitleBarButtonColorToActuallTheme();
         SetIcon();
     }
-
 
 
     private void RootGrid_Loaded(object sender, RoutedEventArgs e)
@@ -62,9 +76,6 @@ public sealed partial class UIGF4GachaWindow : WindowBase
             ExportError = ex.Message;
         }
     }
-
-
-
     private void RootGrid_Unloaded(object sender, RoutedEventArgs e)
     {
         GachaExportArchives.Clear();

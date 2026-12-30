@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.AppLifecycle;
@@ -73,9 +73,7 @@ public sealed partial class FileManageSetting : PageBase
             {
                 AppConfig.UserDataFolder = null!;
                 AppConfig.SaveConfiguration();
-                AppInstance.GetCurrent().UnregisterKey();
-                Process.Start(AppConfig.StarwardExecutePath);
-                App.Current.Exit(true);
+                await App.Current.RestartAsync(useDefaultDataRoot: true);
             }
         }
         catch (Exception ex)
@@ -130,9 +128,7 @@ public sealed partial class FileManageSetting : PageBase
             if (result == ContentDialogResult.Primary)
             {
                 AppConfig.DeleteAllSettings();
-                AppInstance.GetCurrent().UnregisterKey();
-                Process.Start(AppConfig.StarwardExecutePath);
-                App.Current.Exit(true);
+                await App.Current.RestartAsync();
             }
         }
         catch (Exception ex)
@@ -218,6 +214,7 @@ public sealed partial class FileManageSetting : PageBase
                 file = Path.Join(AppConfig.UserDataFolder, "DatabaseBackup", file);
                 if (File.Exists(file))
                 {
+#if WINDOWS
                     var item = await StorageFile.GetFileFromPathAsync(file);
                     var folder = await StorageFolder.GetFolderFromPathAsync(Path.GetDirectoryName(file));
                     var options = new FolderLauncherOptions
@@ -225,6 +222,9 @@ public sealed partial class FileManageSetting : PageBase
                         ItemsToSelect = { item }
                     };
                     await Launcher.LaunchFolderAsync(folder, options);
+#else
+                    OpenWithXdgOpen(Path.GetDirectoryName(file)!);
+#endif
                 }
                 else
                 {
@@ -264,20 +264,45 @@ public sealed partial class FileManageSetting : PageBase
         {
             if (File.Exists(AppConfig.LogFile))
             {
+#if WINDOWS
                 var item = await StorageFile.GetFileFromPathAsync(AppConfig.LogFile);
                 var options = new FolderLauncherOptions();
                 options.ItemsToSelect.Add(item);
                 await Launcher.LaunchFolderPathAsync(Path.GetDirectoryName(AppConfig.LogFile), options);
+#else
+                OpenWithXdgOpen(Path.GetDirectoryName(AppConfig.LogFile)!);
+#endif
             }
             else
             {
+#if WINDOWS
                 await Launcher.LaunchFolderPathAsync(Path.Combine(AppConfig.CacheFolder, "log"));
+#else
+                OpenWithXdgOpen(Path.Combine(AppConfig.CacheFolder, "log"));
+#endif
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Open log folder");
         }
+    }
+
+
+    private static void OpenWithXdgOpen(string path)
+    {
+        Directory.CreateDirectory(path);
+        using Process process = new()
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = "xdg-open",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            }
+        };
+        process.StartInfo.ArgumentList.Add(path);
+        process.Start();
     }
 
 

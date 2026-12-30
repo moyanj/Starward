@@ -1,106 +1,120 @@
-﻿using Grpc.Core;
+using Grpc.Core;
 using Grpc.Net.Client;
-using System;
-using System.ComponentModel;
+using Starward.GameInstall;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Net.Http;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using System.Threading.Tasks;
 
 namespace Starward.Features.RPC;
 
+/// <summary>Linux gRPC client using a per-user Unix-domain socket instead of a Windows named pipe.</summary>
 internal static class RpcService
 {
-
     public const string StartupMagic = "zb8L3ShgFjeyDxeA";
 
-    public static string PipeName => $"Starward.RPC/{Process.GetCurrentProcess().SessionId}/{AppConfig.AppVersion}";
+    public static string PipeName => SocketPath;
 
-    public static string Authorization => field ??= RandomNumberGenerator.GetHexString(16);
+    public static string Authorization { get; } = RandomNumberGenerator.GetHexString(16);
 
+    private static string RuntimeDirectory
+    {
+        get
+        {
+            string? xdg = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+            if (!string.IsNullOrWhiteSpace(xdg) && Directory.Exists(xdg))
+            {
+                return xdg;
+            }
+
+            string path = Path.Combine(Path.GetTempPath(), $"starward-{GetUserId()}");
+            Directory.CreateDirectory(path);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+            return path;
+        }
+    }
+
+    private static string SocketPath => Path.Combine(RuntimeDirectory, $"starward-rpc-{GetUserId()}-{AppConfig.AppVersion}.sock");
+
+    private static uint GetUserId() => OperatingSystem.IsLinux() ? getuid() : (uint)Environment.UserName.GetHashCode(StringComparison.Ordinal);
 
     public static bool CheckRpcServerRunning()
     {
-        var instance = App.FindInstanceForKey("Starward.RPC");
-        return instance is not null && !instance.IsCurrent;
-    }
-
-
-
-    //public static async Task<RpcServerInfo> GetRpcServerInfoAsync(DateTime deadline)
-    //{
-    //    var client = CreateRpcClient<Env.EnvClient>();
-    //    return await client.GetRpcServerInfoAsync(new EmptyMessage(), deadline: deadline);
-    //}
-
-
-
-
-    /// <summary>
-    /// 仅在操作取消时返回 false
-    /// </summary>
-    /// <returns></returns>
-    public static async Task<bool> EnsureRpcServerRunningAsync()
-    {
-        const int ERROR_CANCELLED = 0x000004C7;
         try
         {
-            if (!CheckRpcServerRunning())
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = AppConfig.StarwardExecutePath,
-                    Verb = "runas",
-                    UseShellExecute = true,
-                    CreateNoWindow = true,
-                    Arguments = $"rpc {StartupMagic} {Environment.ProcessId} {Authorization}",
-                });
-            }
-            //try
-            //{
-            //    var client = RpcClientFactory.CreateRpcClient<Env.EnvClient>();
-            //    await client.GetRpcServerInfoAsync(new EmptyMessage(), deadline: DateTime.UtcNow.AddSeconds(5));
-            //}
-            //catch (RpcException ex) when (ex.Status is { StatusCode: StatusCode.DeadlineExceeded })
-            //{
-            //    throw new TimeoutException("Checking RPC server timed out.");
-            //}
+            using Socket socket = new(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            socket.Connect(new UnixDomainSocketEndPoint(SocketPath));
+            return true;
         }
-        catch (Win32Exception ex) when (ex.NativeErrorCode == ERROR_CANCELLED)
+        catch (SocketException)
         {
             return false;
         }
-        return true;
+        catch (ArgumentException)
+        {
+            return false;
+        }
     }
 
+    public static async Task<bool> EnsureRpcServerRunningAsync()
+    {
+        if (CheckRpcServerRunning())
+        {
+            return true;
+        }
 
+        string executable = Environment.ProcessPath ?? throw new InvalidOperationException("Cannot resolve the Starward.Linux executable path.");
+        _ = Process.Start(new ProcessStartInfo(executable)
+        {
+            UseShellExecute = false,
+            ArgumentList = { "rpc", StartupMagic, Environment.ProcessId.ToString(), Authorization, SocketPath, AppConfig.UserDataFolder },
+            CreateNoWindow = true,
+        }) ?? throw new InvalidOperationException("Could not start the Linux game-install RPC process.");
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!timeout.IsCancellationRequested)
+        {
+            if (CheckRpcServerRunning()) return true;
+            await Task.Delay(100, timeout.Token).ConfigureAwait(false);
+        }
+
+        throw new TimeoutException("The Linux game-install RPC server did not create its Unix socket within 10 seconds.");
+    }
 
     private static GrpcChannel CreateChannel()
     {
-        var connectionFactory = new NamedPipesConnectionFactory(PipeName);
-        var httpClient = new HttpClient(new SocketsHttpHandler
+        string socketPath = SocketPath;
+        var handler = new SocketsHttpHandler
         {
-            ConnectCallback = connectionFactory.ConnectAsync,
-            // 防止因为系统代理无法建立连接
+            ConnectCallback = async (_, cancellationToken) =>
+            {
+                var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+                try
+                {
+                    await socket.ConnectAsync(new UnixDomainSocketEndPoint(socketPath), cancellationToken).ConfigureAwait(false);
+                    return new NetworkStream(socket, ownsSocket: true);
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+            },
             UseProxy = false,
-        }, true);
+        };
+        var httpClient = new HttpClient(handler, disposeHandler: true);
         httpClient.DefaultRequestHeaders.Add("Authorization", Authorization);
-        return GrpcChannel.ForAddress("http://localhost", new GrpcChannelOptions
-        {
-            HttpClient = httpClient,
-        });
+        return GrpcChannel.ForAddress("http://localhost", new GrpcChannelOptions { HttpClient = httpClient });
     }
-
-
-
 
     public static T CreateRpcClient<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T>() where T : ClientBase<T>
-    {
-        return (T)Activator.CreateInstance(typeof(T), CreateChannel())!;
-    }
+        => (T)Activator.CreateInstance(typeof(T), CreateChannel())!;
 
-
-
-
+    [DllImport("libc", EntryPoint = "getuid")]
+    private static extern uint getuid();
 }

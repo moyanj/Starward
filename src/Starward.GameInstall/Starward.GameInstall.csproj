@@ -1,11 +1,10 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFramework>net11.0-windows</TargetFramework>
+		<TargetFramework>net11.0</TargetFramework>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-		<BuiltInComInteropSupport>true</BuiltInComInteropSupport>
 		<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 		<JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
 	</PropertyGroup>
@@ -21,7 +20,6 @@
 		<PackageReference Include="Starward.HPatch" Version="0.1.1" />
 		<PackageReference Include="Starward.SharpSevenZip" Version="2.0.130" />
 		<PackageReference Include="System.Threading.RateLimiting" Version="11.0.1" />
-		<PackageReference Include="Vanara.PInvoke.Kernel32" Version="5.0.8" />
 		<PackageReference Include="ZiggyCreatures.FusionCache" Version="2.10.0" />
 	</ItemGroup>
 
@@ -33,5 +31,15 @@
 	<ItemGroup>
 		<Protobuf Include="**\*.proto" />
 	</ItemGroup>
+
+	<Target Name="ResolveGrpcToolsPackagePaths" BeforeTargets="Protobuf_ResolvePlatform">
+		<ItemGroup>
+			<_GrpcToolsPackage Include="@(PackageReference)" Condition="'%(PackageReference.Identity)' == 'Grpc.Tools'" />
+		</ItemGroup>
+		<PropertyGroup Condition="'@(_GrpcToolsPackage)' != ''">
+			<Protobuf_PackagedToolsPath>$(NuGetPackageRoot)grpc.tools/@(_GrpcToolsPackage->'%(Version)')/tools</Protobuf_PackagedToolsPath>
+			<Protobuf_StandardImportsPath>$(NuGetPackageRoot)grpc.tools/@(_GrpcToolsPackage->'%(Version)')/build/native/include</Protobuf_StandardImportsPath>
+		</PropertyGroup>
+	</Target>
 
 </Project>

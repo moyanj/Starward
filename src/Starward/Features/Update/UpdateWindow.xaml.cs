@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
@@ -72,39 +72,17 @@ public sealed partial class UpdateWindow : WindowBase
 
     private void CenterInScreen()
     {
-        RectInt32 workArea = DisplayArea.GetFromWindowId(MainWindowId, DisplayAreaFallback.Nearest).WorkArea;
         if (NewVersion is null)
         {
             Grid_Update.Visibility = Visibility.Collapsed;
-            int h = (int)(workArea.Height * 0.95);
-            int w = (int)(h / 4.0 * 3.0);
-            if (w > workArea.Width)
-            {
-                w = (int)(workArea.Width * 0.95);
-                h = (int)(w * 4.0 / 3.0);
-            }
-            int x = workArea.X + (workArea.Width - w) / 2;
-            int y = workArea.Y + (workArea.Height - h) / 2;
-            AppWindow.MoveAndResize(new RectInt32(x, y, w, h));
+            // Keep the original portrait aspect ratio; placement belongs to the compositor.
+            base.CenterInScreen(450, 600);
         }
         else
         {
             Button_RemindLatter.Visibility = Visibility.Collapsed;
-            int w = (int)(1000 * UIScale);
-            int h = (int)(w / 4.0 * 3.0);
-            if (w > workArea.Width || h > workArea.Height)
-            {
-                h = (int)(workArea.Height * 0.9);
-                w = (int)(h / 4.0 * 3.0);
-                if (w > workArea.Width)
-                {
-                    w = (int)(workArea.Width * 0.9);
-                    h = (int)(w * 4.0 / 3.0);
-                }
-            }
-            int x = workArea.X + (workArea.Width - w) / 2;
-            int y = workArea.Y + (workArea.Height - h) / 2;
-            AppWindow.MoveAndResize(new RectInt32(x, y, w, h));
+            // Linux has no portable work-area/position API here. Use a conservative 4:3 size.
+            base.CenterInScreen(800, 600);
         }
     }
 

@@ -4,7 +4,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:lang="using:Starward.Language"
-             xmlns:local="using:Starward.Features.Setting"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:sf="using:Starward.Features"
              x:DefaultBindMode="OneWay"
@@ -29,13 +28,9 @@
                 <TextBlock MinWidth="200"
                            VerticalAlignment="Center"
                            Text="{x:Bind lang:Lang.HotkeySetting_OpenMainWindow, Mode=OneTime}" />
-                <local:HotkeyInput x:Name="HotkeyInput_ShowMainWindow"
-                                   MinWidth="200"
-                                   HotkeyDeleted="HotkeyInput_HotkeyDeleted"
-                                   HotkeyEditFinished="HotkeyInput_HotkeyEditFinished"
-                                   HotkeyEditing="HotkeyInput_HotkeyEditing"
-                                   HotkeyId="44444"
-                                   WindowHandle="{x:Bind WindowHandle}" />
+                <TextBlock MinWidth="200"
+                           VerticalAlignment="Center"
+                           Text="Not available on Linux yet" />
             </StackPanel>
 
             <!--  游戏截图  -->
@@ -45,13 +40,9 @@
                 <TextBlock MinWidth="200"
                            VerticalAlignment="Center"
                            Text="{x:Bind lang:Lang.MainPage_GameScreenshot, Mode=OneTime}" />
-                <local:HotkeyInput x:Name="HotkeyInput_ScreenshotCapture"
-                                   MinWidth="200"
-                                   HotkeyDeleted="HotkeyInput_HotkeyDeleted"
-                                   HotkeyEditFinished="HotkeyInput_HotkeyEditFinished"
-                                   HotkeyEditing="HotkeyInput_HotkeyEditing"
-                                   HotkeyId="44445"
-                                   WindowHandle="{x:Bind WindowHandle}" />
+                <TextBlock MinWidth="200"
+                           VerticalAlignment="Center"
+                           Text="Not available on Linux yet" />
             </StackPanel>
 
 

@@ -154,7 +154,6 @@
 
         <Pivot x:Name="Pivot_GachaItemList"
                Grid.Row="8"
-               SelectedIndex="0"
                SelectionChanged="GachaItemList_SelectionChanged">
             <Pivot.Resources>
                 <Thickness x:Key="PivotItemMargin">0,0,0,0</Thickness>

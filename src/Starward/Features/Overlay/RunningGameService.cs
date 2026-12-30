@@ -1,138 +1,59 @@
 using Starward.Core;
-using Starward.Features.GamepadControl;
-using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Linq;
-using System.Threading;
-using System.Timers;
-using Vanara.PInvoke;
 
 namespace Starward.Features.Overlay;
 
+/// <summary>Tracks launched game processes without Windows foreground hooks or GameInput.</summary>
 internal static class RunningGameService
 {
-
-    private static readonly Lock _runningGameLock = new();
-
-
-    private static readonly List<RunningGame> _runningGames = new();
-
-
-    private static readonly System.Timers.Timer _timer = new();
-
-
-    private static RunningGame? _latestActiveGame;
-
-
-    private static readonly User32.WinEventProc hookProc;
-
-
-    static RunningGameService()
-    {
-        _timer.Elapsed += CheckGameExit;
-        hookProc = new User32.WinEventProc(WinEventProc);
-    }
-
-
+    private static readonly ConcurrentDictionary<int, RunningGame> RunningGames = new();
+    private static readonly Timer ExitPoll = new(CheckGameExit, null, Timeout.Infinite, Timeout.Infinite);
 
     public static void AddRuninngGame(GameBiz gameBiz, Process process)
     {
-        try
+        ArgumentNullException.ThrowIfNull(process);
+        if (process.HasExited)
         {
-            lock (_runningGameLock)
-            {
-                if (_runningGames.FirstOrDefault(x => x.Pid == process.Id) is not RunningGame runningGame)
-                {
-                    runningGame = new RunningGame(gameBiz, process);
-                    runningGame.WinEventHook = User32.SetWinEventHook(User32.EventConstant.EVENT_SYSTEM_FOREGROUND, User32.EventConstant.EVENT_SYSTEM_FOREGROUND, HINSTANCE.NULL, hookProc, (uint)process.Id, 0, User32.WINEVENT.WINEVENT_OUTOFCONTEXT);
-                    _runningGames.Add(runningGame);
-                    _latestActiveGame = runningGame;
-                    Debug.WriteLine($"Added running game: {runningGame.Name} ({runningGame.Pid})");
-                }
-                GamepadController.DisableGamepadGuideButtonForGameBarBecauseOfGameStart();
-                _timer.Start();
-            }
+            return;
         }
-        catch { }
+
+        RunningGames.TryAdd(process.Id, new RunningGame(gameBiz, process));
+        ExitPoll.Change(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
     }
 
-
-
-    public static RunningGame? GetLatestActiveGame()
-    {
-        return _latestActiveGame;
-    }
-
+    /// <summary>Returns null until a Linux compositor-specific foreground-window backend is available.</summary>
+    public static RunningGame? GetLatestActiveGame() => null;
 
     public static int GetRunningGameCount()
     {
-        return _runningGames.Count;
+        CheckGameExit(null);
+        return RunningGames.Count;
     }
 
+    /// <summary>Overlay activation needs a compositor integration and is not emulated with a fake window.</summary>
+    public static bool OpenOverlayWindow() => false;
 
-    private static void CheckGameExit(object? sender, ElapsedEventArgs e)
+    private static void CheckGameExit(object? state)
     {
-        lock (_runningGameLock)
+        foreach ((int pid, RunningGame game) in RunningGames)
         {
-            for (int i = 0; i < _runningGames.Count; i++)
+            try
             {
-                RunningGame runningGame = _runningGames[i];
-                if (runningGame.Process.HasExited)
+                if (game.Process.HasExited)
                 {
-                    User32.UnhookWinEvent(runningGame.WinEventHook);
-                    _runningGames.RemoveAt(i);
-                    if (_latestActiveGame?.Pid == runningGame.Pid)
-                    {
-                        _latestActiveGame = null;
-                    }
-                    i--; // Adjust index after removal
-                    Debug.WriteLine($"Running game exited: {runningGame.Name} ({runningGame.Pid})");
+                    RunningGames.TryRemove(pid, out _);
                 }
             }
-            if (_runningGames.Count == 0)
+            catch (InvalidOperationException)
             {
-                _overlayWindow?.DispatcherQueue.TryEnqueue(() =>
-                {
-                    if (_overlayWindow?.AppWindow is not null)
-                    {
-                        _overlayWindow.Close();
-                    }
-                });
-                GamepadController.RestoreGamepadGuideButtonForGameBarBecauseOfGameExit();
+                RunningGames.TryRemove(pid, out _);
             }
         }
-    }
 
-
-
-    private static OverlayWindow? _overlayWindow;
-
-
-    public static bool OpenOverlayWindow()
-    {
-        return false;
-        if (_latestActiveGame is null || _latestActiveGame.WindowHandle is 0 || User32.IsIconic(_latestActiveGame.WindowHandle))
+        if (RunningGames.IsEmpty)
         {
-            return false;
-        }
-        if (_overlayWindow?.AppWindow is null)
-        {
-            _overlayWindow = new OverlayWindow();
-        }
-        _overlayWindow.ShowActive(_latestActiveGame);
-        return true;
-    }
-
-
-
-    private static void WinEventProc(User32.HWINEVENTHOOK hWinEventHook, User32.EventConstant winEvent, HWND hwnd, User32.ObjectIdentifier idObject, int idChild, uint idEventThread, uint dwmsEventTime)
-    {
-        if (_runningGames.FirstOrDefault(x => x.WinEventHook == hWinEventHook) is RunningGame runningGame)
-        {
-            _latestActiveGame = runningGame;
-            Debug.WriteLine($"Set to foreground: {runningGame.Name}");
+            ExitPoll.Change(Timeout.Infinite, Timeout.Infinite);
         }
     }
-
-
 }

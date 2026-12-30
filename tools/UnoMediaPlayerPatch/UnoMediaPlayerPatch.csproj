@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Mono.Cecil">
+      <HintPath>$(NuGetPackageRoot)uno.winui/6.7.462/buildTransitive/Uno.UI.Tasks/Mono.Cecil.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

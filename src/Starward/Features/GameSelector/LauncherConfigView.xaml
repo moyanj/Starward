@@ -1,8 +1,7 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <UserControl x:Class="Starward.Features.GameSelector.LauncherConfigView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:cw="using:CommunityToolkit.WinUI"
              xmlns:cwc="using:CommunityToolkit.WinUI.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:lang="using:Starward.Language"
@@ -350,7 +349,6 @@
                         <Grid x:Name="Grid_GameDisplay"
                               Width="120"
                               Height="120"
-                              cw:UIElementExtensions.ClipToBounds="True"
                               CornerRadius="12"
                               PointerEntered="Grid_GameDisplay_PointerEntered"
                               PointerExited="Grid_GameDisplay_PointerExited"

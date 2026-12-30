@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
@@ -23,7 +23,11 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+#if WINDOWS
 using Vanara.PInvoke;
+#else
+using System.Diagnostics;
+#endif
 using Windows.Storage;
 using Windows.System;
 
@@ -140,7 +144,7 @@ public sealed partial class GachaLogPage : PageBase
         {
             if (m.GameBiz == CurrentGameBiz)
             {
-                User32.SetForegroundWindow((nint)this.XamlRoot.ContentIslandEnvironment.AppWindowId.Value);
+                Starward.Features.ViewHost.MainWindow.Current?.Activate();
                 _ = UpdateGachaLogInternalAsync(m.Url);
             }
         });
@@ -952,10 +956,14 @@ public sealed partial class GachaLogPage : PageBase
                 var webCachesPath = GachaLogClient.GetWebCachesFolderPath(CurrentGameBiz, installPath);
                 if (Directory.Exists(webCachesPath))
                 {
+#if WINDOWS
                     var folder = await StorageFolder.GetFolderFromPathAsync(webCachesPath);
                     var option = new FolderLauncherOptions();
                     option.ItemsToSelect.Add(folder);
                     await Launcher.LaunchFolderAsync(await folder.GetParentAsync(), option);
+#else
+                    OpenWithXdgOpen(Path.GetDirectoryName(webCachesPath) ?? webCachesPath);
+#endif
                 }
             }
         }
@@ -1020,10 +1028,14 @@ public sealed partial class GachaLogPage : PageBase
             if (file is not null)
             {
                 await _gachaLogService.ExportGachaLogAsync(uid, file, format);
+#if WINDOWS
                 var storageFile = await StorageFile.GetFileFromPathAsync(file);
                 var options = new FolderLauncherOptions();
                 options.ItemsToSelect.Add(storageFile);
                 await Launcher.LaunchFolderAsync(await storageFile.GetParentAsync(), options);
+#else
+                OpenWithXdgOpen(Path.GetDirectoryName(file) ?? file);
+#endif
             }
         }
         catch (Exception ex)
@@ -1032,6 +1044,16 @@ public sealed partial class GachaLogPage : PageBase
             InAppToast.MainWindow?.Error(ex);
         }
     }
+
+
+#if !WINDOWS
+    private static void OpenWithXdgOpen(string path)
+    {
+        var startInfo = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
+        startInfo.ArgumentList.Add(path);
+        _ = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start xdg-open.");
+    }
+#endif
 
 
 

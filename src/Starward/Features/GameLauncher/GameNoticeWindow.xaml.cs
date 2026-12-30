@@ -1,17 +1,17 @@
-﻿using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.Web.WebView2.Core;
 using Starward.Core;
+using Starward.Features.ViewHost;
 using Starward.Helpers;
 using System;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using System.Timers;
-using Vanara.PInvoke;
 using Windows.Graphics;
 using Windows.System;
 
@@ -22,7 +22,9 @@ public sealed partial class GameNoticeWindow : WindowBase
 {
 
 
-    private Timer timer;
+    private System.Timers.Timer timer;
+
+    private bool isWebViewInitialized;
 
 
     private readonly ILogger<GameNoticeWindow> _logger = AppConfig.GetLogger<GameNoticeWindow>();
@@ -37,14 +39,13 @@ public sealed partial class GameNoticeWindow : WindowBase
     public long CurrentUid { get; set; }
 
 
-    public nint ParentWindowHandle { get; set; }
+    public Microsoft.UI.WindowId ParentWindowId { get; set; }
 
 
 
     public GameNoticeWindow()
     {
         this.InitializeComponent();
-        SystemBackdrop = new TransparentBackdrop();
         InitializeWindow();
         Closed += (_, _) => WeakReferenceMessenger.Default.Send(new GameNoticeWindowClosedMessage());
     }
@@ -60,7 +61,7 @@ public sealed partial class GameNoticeWindow : WindowBase
             AppWindow.TitleBar.ExtendsContentIntoTitleBar = true;
             AppWindow.TitleBar.IconShowOptions = IconShowOptions.ShowIconAndSystemMenu;
             AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-            AppWindow.TitleBar.SetDragRectangles([new RectInt32(0, 0, 0, 0)]);
+            AppWindow.TitleBar.SetDragRectangles([new RectInt32 { X = 0, Y = 0, Width = 0, Height = 0 }]);
             AdaptTitleBarButtonColorToActuallTheme();
             if (AppWindow.Presenter is OverlappedPresenter presenter)
             {
@@ -68,7 +69,16 @@ public sealed partial class GameNoticeWindow : WindowBase
                 presenter.IsResizable = false;
                 presenter.SetBorderAndTitleBar(false, false);
             }
-            User32.SetWindowLong(WindowHandle, User32.WindowLongFlags.GWL_STYLE, User32.GetWindowLong(WindowHandle, User32.WindowLongFlags.GWL_STYLE) & ~(nint)User32.WindowStyles.WS_DLGFRAME);
+            if (Content is UIElement content)
+            {
+                content.KeyDown += (_, e) =>
+                {
+                    if (e.Key == VirtualKey.Escape)
+                    {
+                        Close();
+                    }
+                };
+            }
         }
         catch { }
     }
@@ -81,17 +91,13 @@ public sealed partial class GameNoticeWindow : WindowBase
     {
         try
         {
-            AppWindow? appWindow = AppWindow.GetFromWindowId(new WindowId((ulong)ParentWindowHandle));
+            AppWindow? appWindow = AppWindow.GetFromWindowId(ParentWindowId);
             if (appWindow is null)
             {
                 Close();
                 return;
             }
-            var pos = appWindow.Position;
-            var size = appWindow.Size;
-            int edge = (int)(8 * UIScale);
-            AppWindow.MoveAndResize(new RectInt32(pos.X + edge, pos.Y, size.Width - 2 * edge, size.Height - edge));
-            User32.SetWindowLong(WindowHandle, User32.WindowLongFlags.GWL_HWNDPARENT, ParentWindowHandle);
+            CenterInScreen(appWindow.Size.Width, appWindow.Size.Height);
         }
         catch { }
         base.Activate();
@@ -102,33 +108,21 @@ public sealed partial class GameNoticeWindow : WindowBase
 
 
 
-    protected override nint InputSiteSubclassProc(HWND hWnd, uint uMsg, nint wParam, nint lParam, nuint uIdSubclass, nint dwRefData)
-    {
-        if (uMsg == (uint)User32.WindowMessage.WM_KEYDOWN)
-        {
-
-            var key = (VirtualKey)wParam;
-            if (key == VirtualKey.Escape)
-            {
-                Close();
-                return 0;
-            }
-        }
-        return base.InputSiteSubclassProc(hWnd, uMsg, wParam, lParam, uIdSubclass, dwRefData);
-    }
-
-
-
     private async void Grid_Loaded(object sender, RoutedEventArgs e)
     {
-        if (ParentWindowHandle is 0)
+        _logger.LogInformation("Game notice window loaded; WebView IsLoaded={IsLoaded}, Visibility={Visibility}, Size={Width}x{Height}.", webview.IsLoaded, webview.Visibility, webview.ActualWidth, webview.ActualHeight);
+        if (ParentWindowId.Value is 0)
         {
             Close();
             return;
         }
-        timer = new Timer(10000);
+        timer = new System.Timers.Timer(OperatingSystem.IsLinux() ? 30000 : 10000);
         timer.AutoReset = false;
-        timer.Elapsed += (_, _) => DispatcherQueue.TryEnqueue(Close);
+        timer.Elapsed += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            _logger.LogWarning("Game notice WebView did not reach DOMContentLoaded within {TimeoutMilliseconds} ms.", timer.Interval);
+            Close();
+        });
         timer.Start();
         await InitializeWebViewAsync();
     }
@@ -139,11 +133,19 @@ public sealed partial class GameNoticeWindow : WindowBase
     {
         try
         {
-            string lang = CultureInfo.CurrentUICulture.Name;
             string url = _gameNoticeService.GetGameNoticeUrl(CurrentGameBiz);
+            // The Linux X11 provider creates WebKit in a separate GTK window.
+            // EnsureCoreWebView2Async waits for that native view, so it must not
+            // run while the control is Collapsed.
+            if (OperatingSystem.IsLinux())
+            {
+                webview.Visibility = Visibility.Visible;
+            }
             try
             {
+                _logger.LogInformation("Ensuring game notice WebView core initialization.");
                 await webview.EnsureCoreWebView2Async();
+                _logger.LogInformation("Game notice WebView core initialization returned.");
             }
             catch (Exception e)
             {
@@ -151,8 +153,28 @@ public sealed partial class GameNoticeWindow : WindowBase
                 Close();
                 return;
             }
-            webview.CoreWebView2.ProcessFailed += (_, _) => Close();
-            webview.CoreWebView2.NavigationCompleted += (_, e) => { if (!e.IsSuccess) Close(); };
+            webview.CoreWebView2.ProcessFailed += (_, _) =>
+            {
+                _logger.LogError("Game notice WebView process failed.");
+                Close();
+            };
+            webview.CoreWebView2.NavigationStarting += (_, _) => _logger.LogInformation("Game notice WebView navigation started.");
+            webview.CoreWebView2.NavigationCompleted += (_, e) =>
+            {
+                if (!e.IsSuccess)
+                {
+                    _logger.LogError("Game notice WebView navigation failed with {WebErrorStatus}.", e.WebErrorStatus);
+                    Close();
+                }
+                else
+                {
+                    _logger.LogInformation("Game notice WebView navigation completed.");
+                    if (OperatingSystem.IsLinux())
+                    {
+                        InitializeLoadedNoticePageAsync();
+                    }
+                }
+            };
             webview.CoreWebView2.DOMContentLoaded += CoreWebView2_DOMContentLoaded;
             webview.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
             webview.Source = new Uri(url);
@@ -168,6 +190,19 @@ public sealed partial class GameNoticeWindow : WindowBase
 
     private async void CoreWebView2_DOMContentLoaded(CoreWebView2 sender, CoreWebView2DOMContentLoadedEventArgs args)
     {
+        _logger.LogInformation("Game notice WebView reached DOMContentLoaded.");
+        await InitializeLoadedNoticePageAsync();
+    }
+
+
+
+    private async Task InitializeLoadedNoticePageAsync()
+    {
+        if (isWebViewInitialized)
+        {
+            return;
+        }
+        isWebViewInitialized = true;
         try
         {
             await webview.EnsureCoreWebView2Async();
@@ -223,7 +258,9 @@ public sealed partial class GameNoticeWindow : WindowBase
                 RemoveBg();
                 modifyAllFontFaces();
                 """;
+            _logger.LogInformation("Applying game notice WebView page bridge.");
             await webview.CoreWebView2.ExecuteScriptAsync(script);
+            _logger.LogInformation("Game notice WebView page bridge applied.");
             webview.Visibility = Visibility.Visible;
             timer.Stop();
         }

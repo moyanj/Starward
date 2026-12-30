@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <sf:PageBase x:Class="Starward.Features.GameRecord.ZZZ.ShiyuDefensePage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -436,19 +436,19 @@
                                                                                    Text="{x:Bind lang:Lang.ShiyuDefensePage_Resistance, Mode=OneTime}" />
                                                                         <Image Width="20"
                                                                                Source="ms-appx:///Assets/Image/attribute-ice-icon.5c85742d.png"
-                                                                               Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(IceWeakness, -1)}" />
+                                                                                Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(IceWeakness)}" />
                                                                         <Image Width="20"
                                                                                Source="ms-appx:///Assets/Image/attribute-fire-icon.aeddecee.png"
-                                                                               Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(FireWeakness, -1)}" />
+                                                                                Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(FireWeakness)}" />
                                                                         <Image Width="20"
                                                                                Source="ms-appx:///Assets/Image/attribute-electric-icon.ad4c441f.png"
-                                                                               Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(ElecWeakness, -1)}" />
+                                                                                Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(ElecWeakness)}" />
                                                                         <Image Width="20"
                                                                                Source="ms-appx:///Assets/Image/attribute-ether-icon.9a1e42a1.png"
-                                                                               Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(EtherWeakness, -1)}" />
+                                                                                Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(EtherWeakness)}" />
                                                                         <Image Width="20"
                                                                                Source="ms-appx:///Assets/Image/attribute-physical-icon.a657c07a.png"
-                                                                               Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(PhysicsWeakness, -1)}" />
+                                                                                Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(PhysicsWeakness)}" />
                                                                     </StackPanel>
                                                                 </Grid>
                                                             </DataTemplate>
@@ -693,19 +693,19 @@
                                                                                    Text="{x:Bind lang:Lang.ShiyuDefensePage_Resistance, Mode=OneTime}" />
                                                                         <Image Width="20"
                                                                                Source="ms-appx:///Assets/Image/attribute-ice-icon.5c85742d.png"
-                                                                               Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(IceWeakness, -1)}" />
+                                                                                Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(IceWeakness)}" />
                                                                         <Image Width="20"
                                                                                Source="ms-appx:///Assets/Image/attribute-fire-icon.aeddecee.png"
-                                                                               Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(FireWeakness, -1)}" />
+                                                                                Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(FireWeakness)}" />
                                                                         <Image Width="20"
                                                                                Source="ms-appx:///Assets/Image/attribute-electric-icon.ad4c441f.png"
-                                                                               Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(ElecWeakness, -1)}" />
+                                                                                Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(ElecWeakness)}" />
                                                                         <Image Width="20"
                                                                                Source="ms-appx:///Assets/Image/attribute-ether-icon.9a1e42a1.png"
-                                                                               Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(EtherWeakness, -1)}" />
+                                                                                Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(EtherWeakness)}" />
                                                                         <Image Width="20"
                                                                                Source="ms-appx:///Assets/Image/attribute-physical-icon.a657c07a.png"
-                                                                               Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(PhysicsWeakness, -1)}" />
+                                                                                Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(PhysicsWeakness)}" />
                                                                     </StackPanel>
                                                                 </Grid>
                                                             </DataTemplate>

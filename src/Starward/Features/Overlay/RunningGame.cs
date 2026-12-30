@@ -1,49 +1,28 @@
 using Starward.Core;
 using System.Diagnostics;
-using Vanara.PInvoke;
 
 namespace Starward.Features.Overlay;
 
-public class RunningGame
+/// <summary>Linux process identity for a game launched by Starward.</summary>
+public sealed class RunningGame
 {
+    public GameBiz GameBiz { get; }
 
-    public GameBiz GameBiz { get; set; }
+    public Process Process { get; }
 
-    public Process Process { get; set; }
+    public int Pid { get; }
 
-    public int Pid { get; set; }
+    public string Name { get; }
 
-    public string Name { get; set; }
-
-    public nint WindowHandle
-    {
-        get
-        {
-            if (!User32.IsWindow(field) || !User32.IsWindowVisible(field))
-            {
-                Process.Refresh();
-                field = Process.MainWindowHandle;
-            }
-            return field;
-        }
-        set { field = value; }
-    }
-
-
-    public User32.HWINEVENTHOOK WinEventHook { get; set; }
-
-
+    /// <summary>Linux does not expose a Win32-style HWND; zero means no native window handle is available.</summary>
+    public nint WindowHandle => 0;
 
     public RunningGame(GameBiz gameBiz, Process process)
     {
+        ArgumentNullException.ThrowIfNull(process);
         GameBiz = gameBiz;
         Process = process;
         Pid = process.Id;
         Name = process.ProcessName;
-        WindowHandle = process.MainWindowHandle;
     }
-
-
-
-
 }
