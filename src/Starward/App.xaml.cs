@@ -67,6 +67,7 @@ public sealed partial class App : Application
             _instance = instance.Host;
             AppConfig.InitializeLinux(_paths);
             AppConfig.UserDataFolder = _paths.Root;
+            AppConfig.LoadConfiguration();
             AppConfig.InitializeLinuxServices();
 
             int databaseVersion;

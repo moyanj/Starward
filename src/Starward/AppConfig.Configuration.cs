@@ -61,6 +61,8 @@ public static partial class AppConfig
     {
         if (string.IsNullOrWhiteSpace(language))
         {
+            CultureInfo.CurrentUICulture = CultureInfo.InstalledUICulture;
+            CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InstalledUICulture;
             Language = null;
             return;
         }
@@ -68,6 +70,18 @@ public static partial class AppConfig
         CultureInfo.CurrentUICulture = culture;
         CultureInfo.DefaultThreadCurrentUICulture = culture;
         Language = culture.Name;
+    }
+
+    public static void LoadConfiguration()
+    {
+        try
+        {
+            SetLanguage(GetConfiguredLanguage());
+        }
+        catch (CultureNotFoundException)
+        {
+            SetLanguage(null);
+        }
     }
 
     public static void SaveConfiguration()

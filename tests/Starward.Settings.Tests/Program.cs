@@ -38,6 +38,15 @@ try
     AppConfig.UserDataFolder = root;
     DatabaseService.SetDatabase(root);
 
+    AppConfig.SetLanguage("en-US");
+    if (AppConfig.Language != "en-US" || CultureInfo.CurrentUICulture.Name != "en-US" ||
+        CultureInfo.DefaultThreadCurrentUICulture?.Name != "en-US")
+        throw new InvalidOperationException("Explicit application language was not applied to UI culture.");
+    AppConfig.SetLanguage(null);
+    if (AppConfig.Language is not null || CultureInfo.CurrentUICulture.Name != CultureInfo.InstalledUICulture.Name ||
+        CultureInfo.DefaultThreadCurrentUICulture?.Name != CultureInfo.InstalledUICulture.Name)
+        throw new InvalidOperationException("Following the system language did not restore the installed UI culture.");
+
     bool defaultPreview = AppConfig.EnablePreviewRelease;
     AppConfig.EnablePreviewRelease = !defaultPreview;
     if (AppConfig.EnablePreviewRelease != !defaultPreview)
