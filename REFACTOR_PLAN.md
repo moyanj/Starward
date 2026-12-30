@@ -121,6 +121,7 @@ Linux 自动更新不属于产品支持范围。删除的是 Linux 应用里的�
 - `src/Starward/Features/GameSetting/GameSettingPage.xaml(.cs)`、`GameSettingService.cs`：保留游戏配置读写、分辨率等支持项；Starward HDR UI/写入入口已移除，`GameSettingService` 的注册表/JSON 双实现已收敛为 Linux per-game JSON 唯一路径。
 - `src/Starward/Features/GameInstall/CutsceneResourceWindow.xaml(.cs)`、`InstallGameDialog.xaml(.cs)`、`PreDownloadDialog.xaml(.cs)`、`PreMerge/`：保留 Linux 已在用的安装/资源路径和任务进度；删 Windows-only 文件对话框、盘符和启动后更新逻辑。
 - `src/Starward/Features/GameLauncher/StartGameButton.xaml(.cs)`、`GameLauncherPage.xaml(.cs)`、`GameLauncherSettingDialog.xaml(.cs)`、`GameNoticeService.cs`、`GameNoticeWindow.xaml(.cs)`、`GameBannerAndPost.xaml(.cs)`：保留页面/公告/启动交互；将服务实现收敛到 Linux，移除 Windows Registry、Windowing、系统通知分支。云游戏入口暂不删除。
+- 星布谷地“解除鼠标边界限制”依赖 Win32 `ClipCursor`，Linux 实现原先只是 no-op；Linux 设置入口、绑定和启动后调用已移除，旧 `FreePlanetClipCursor` 配置键暂留以兼容已有用户设置。
 
 ### 截图、背景、图像和桌面服务
 
