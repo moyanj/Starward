@@ -165,17 +165,28 @@ public sealed partial class FindGamesDialog : ContentDialogBase
         foreach (string line in File.ReadLines(libraryFoldersPath))
         {
             string entry = line.Trim();
-            if (!entry.StartsWith("\"path\"", StringComparison.Ordinal))
+            if (!entry.StartsWith('"'))
             {
                 continue;
             }
 
             int keyEnd = entry.IndexOf('"', 1);
+            if (keyEnd <= 1)
+            {
+                continue;
+            }
             int valueStart = entry.IndexOf('"', keyEnd + 1);
             int valueEnd = entry.IndexOf('"', valueStart + 1);
-            if (valueStart >= 0 && valueEnd > valueStart + 1)
+            if (valueStart < 0 || valueEnd <= valueStart + 1)
             {
-                roots.Add(entry[(valueStart + 1)..valueEnd]);
+                continue;
+            }
+
+            string key = entry[1..keyEnd];
+            string value = entry[(valueStart + 1)..valueEnd];
+            if (key == "path" || (int.TryParse(key, out _) && Path.IsPathRooted(value)))
+            {
+                roots.Add(value);
             }
         }
         return roots;
