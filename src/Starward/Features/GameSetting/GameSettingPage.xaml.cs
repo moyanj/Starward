@@ -75,6 +75,8 @@ public sealed partial class GameSettingPage : PageBase
 
     public bool IsGraphicsSettingEnable { get; set => SetProperty(ref field, value); }
 
+    public bool IsGameRegistrySettingUnsupported { get; set => SetProperty(ref field, value); }
+
     public bool IsApplyButtonEnable { get; set => SetProperty(ref field, value); }
 
     public string ErrorMessage { get; set => SetProperty(ref field, value); } = Lang.GameSettingPage_SettingNotEffect; // 游戏运行时应用的设置无法生效
@@ -186,6 +188,11 @@ public sealed partial class GameSettingPage : PageBase
             if (localVersion is null)
             {
                 StackPanel_Emoji.Visibility = Visibility.Visible;
+                return;
+            }
+            if (!OperatingSystem.IsWindows())
+            {
+                IsGameRegistrySettingUnsupported = true;
                 return;
             }
             IsBaseSettingEnable = true;

@@ -16,7 +16,13 @@
         </Grid.RowDefinitions>
 
         <ScrollViewer>
-            <Grid Margin="24,20,24,24" ColumnSpacing="24">
+            <StackPanel Margin="24,20,24,24" Spacing="12">
+                <InfoBar x:Name="InfoBar_GameRegistryUnsupported"
+                         IsClosable="False"
+                         IsOpen="{x:Bind IsGameRegistrySettingUnsupported}"
+                         Severity="Informational"
+                         Title="{x:Bind lang:Lang.GameSettingPage_FeatureNotSupported, Mode=OneTime}" />
+                <Grid ColumnSpacing="24">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition />
                     <ColumnDefinition />
@@ -116,9 +122,8 @@
                     </StackPanel>
 
                 </StackPanel>
-
-
-            </Grid>
+                </Grid>
+            </StackPanel>
         </ScrollViewer>
 
         <!--  游戏未安装  -->

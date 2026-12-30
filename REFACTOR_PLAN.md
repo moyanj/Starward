@@ -121,10 +121,10 @@ Linux 自动更新不属于产品支持范围。删除的是 Linux 应用里的�
 - `src/Starward/Features/GameSelector/FindGamesDialog.xaml.cs`、`LauncherConfigView.xaml.cs`、`GameEntryService.cs`、`PinnedGameIcon.cs`：保留 Linux 路径扫描、安装目录与图标逻辑；清理 Windows 注册表/盘符枚举分支。
 - `LauncherConfigView.xaml.cs` 游戏资源占用扫描现已只使用 `Starward.GameInstall.FileSystemAdapter` 的 Linux 文件身份/枚举实现；移除 Kernel32 目录查询、volume identity 的 Windows 分支和 `Vanara.PInvoke` 引用。Release 构建验证通过。
 - `Features/Setting/AdvancedSetting.xaml.cs` 的数据迁移现只保留 Linux 文件复制路径，删除不可达的 Windows 硬链接、注册表写入和 no-op 分支；迁移目录、数据库备份、取消和冲突行为保持。Release 构建验证通过。
-- `src/Starward/Features/GameSetting/GameSettingPage.xaml(.cs)`、`GameSettingService.cs`：保留游戏配置读写、分辨率等支持项；Starward HDR UI/写入入口已移除，`GameSettingService` 的注册表/JSON 双实现已收敛为 Linux per-game JSON 唯一路径。
+- `src/Starward/Features/GameSetting/GameSettingPage.xaml(.cs)`、`GameSettingService.cs`：保留上游 Windows 游戏注册表读写实现，不删除、不改写其语义；Linux 暂不支持依赖游戏注册表的画质、分辨率、语音等设置，UI 明确提示且不触发读写。旧 Linux per-game JSON fallback 代码仅注释保留、当前关闭，禁止创建 JSON 或静默替代注册表；后续接入 Wine 注册表时再恢复 Linux 支持。Starward HDR UI/写入入口已移除。
 - `src/Starward/Features/GameInstall/CutsceneResourceWindow.xaml(.cs)`、`InstallGameDialog.xaml(.cs)`、`PreDownloadDialog.xaml(.cs)`、`PreMerge/`：保留 Linux 已在用的安装/资源路径和任务进度；删 Windows-only 文件对话框、盘符和启动后更新逻辑。
 - `src/Starward/Features/GameLauncher/StartGameButton.xaml(.cs)`、`GameLauncherPage.xaml(.cs)`、`GameLauncherSettingDialog.xaml(.cs)`、`GameNoticeService.cs`、`GameNoticeWindow.xaml(.cs)`、`GameBannerAndPost.xaml(.cs)`：保留页面/公告/启动交互；将服务实现收敛到 Linux，移除 Windows Registry、Windowing、系统通知分支。云游戏入口暂不删除。
-- `GameNoticeService.cs` 目前保留 Windows 注册表回退，Linux 运行路径使用 Starward SQLite 设置；账号与游戏配置的 Linux UI 支持状态按用户后续确认处理。
+- `GameNoticeService.cs` 目前保留 Windows 注册表回退，Linux 运行路径使用 Starward SQLite 设置；游戏账号注册表相关上游实现保留，Linux 暂不改写注册表读取，后续随 Wine 注册表接入处理。
 - 星布谷地“解除鼠标边界限制”依赖 Win32 `ClipCursor`，Linux 实现原先只是 no-op；Linux 设置入口、绑定和启动后调用已移除，旧 `FreePlanetClipCursor` 配置键暂留以兼容已有用户设置。
 
 ### 截图、背景、图像和桌面服务

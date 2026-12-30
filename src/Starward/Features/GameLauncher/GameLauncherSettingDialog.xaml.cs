@@ -758,13 +758,25 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
             if (CurrentGameId.GameBiz.Game is GameBiz.hk4e)
             {
                 NavigationViewItem_GraphicsSetting.Visibility = Visibility.Visible;
+                if (!OperatingSystem.IsWindows())
+                {
+                    TextBlock_GameRegistrySettingUnsupported.Visibility = Visibility.Visible;
+                }
             }
             if (CurrentGameId.GameBiz.Game is GameBiz.hkrpg)
             {
                 StackPanel_StarRailFPS.Visibility = Visibility.Visible;
                 NavigationViewItem_GraphicsSetting.Visibility = Visibility.Visible;
-                ComboBox_StarRailFPS.SelectedIndex = GameSettingService.GetStarRailFPSIndex(CurrentGameId.GameBiz);
-                ComboBox_StarRailFPS.SelectionChanged += ComboBox_StarRailFPS_SelectionChanged;
+                if (OperatingSystem.IsWindows())
+                {
+                    ComboBox_StarRailFPS.SelectedIndex = GameSettingService.GetStarRailFPSIndex(CurrentGameId.GameBiz);
+                    ComboBox_StarRailFPS.SelectionChanged += ComboBox_StarRailFPS_SelectionChanged;
+                }
+                else
+                {
+                    ComboBox_StarRailFPS.Visibility = Visibility.Collapsed;
+                    TextBlock_GameRegistrySettingUnsupported.Visibility = Visibility.Visible;
+                }
             }
             var gameConfig = await _hoyoPlayService.GetGameConfigAsync(CurrentGameId, UnloadCancellationToken);
             if (gameConfig?.EnableDxSwitch is true)

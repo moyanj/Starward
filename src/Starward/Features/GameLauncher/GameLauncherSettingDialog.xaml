@@ -489,6 +489,12 @@
                 <FlipViewItem>
                     <StackPanel Spacing="16">
 
+                        <TextBlock x:Name="TextBlock_GameRegistrySettingUnsupported"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Text="{x:Bind lang:Lang.GameSettingPage_FeatureNotSupported, Mode=OneTime}"
+                                   TextWrapping="Wrap"
+                                   Visibility="Collapsed" />
+
                         <!--  渲染模式  -->
                         <StackPanel x:Name="StackPanel_DXRenderMode" Visibility="Collapsed">
                             <TextBlock FontWeight="Bold"

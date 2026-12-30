@@ -52,6 +52,7 @@ try
 
     if (OperatingSystem.IsLinux())
     {
+        /*
         var expectedResolution = new GraphicsSettings_PCResolution_h431323223
         {
             Width = 1920,
@@ -62,6 +63,32 @@ try
         var restoredResolution = GameSettingService.GetGameResolutionSetting(new GameBiz(GameBiz.hk4e_global));
         if (restoredResolution?.Width != 1920 || restoredResolution.Height != 1080 || restoredResolution.IsFullScreen)
             throw new InvalidOperationException("Linux game-setting JSON resolution round-trip failed.");
+        */
+
+        var gameBiz = new GameBiz(GameBiz.hk4e_global);
+        try
+        {
+            GameSettingService.GetGameResolutionSetting(gameBiz);
+            throw new InvalidOperationException("Linux game-registry reads should report unsupported.");
+        }
+        catch (PlatformNotSupportedException)
+        {
+        }
+        try
+        {
+            GameSettingService.SetGameResolutionSetting(gameBiz, new GraphicsSettings_PCResolution_h431323223
+            {
+                Width = 1920,
+                Height = 1080,
+                IsFullScreen = false,
+            });
+            throw new InvalidOperationException("Linux game-registry writes should report unsupported.");
+        }
+        catch (PlatformNotSupportedException)
+        {
+        }
+        if (Directory.Exists(Path.Combine(root, "GameSettings")))
+            throw new InvalidOperationException("Unsupported Linux game settings must not create a JSON fallback.");
 
         string hardLinkDirectory = Path.Combine(root, "hard-links");
         Directory.CreateDirectory(hardLinkDirectory);
@@ -93,7 +120,7 @@ try
     if (schemaVersion != 24 || settingCount != 6)
         throw new InvalidOperationException($"Unexpected database verification: schema={schemaVersion}, settings={settingCount}.");
 
-    Console.WriteLine($"PASS: upstream AppConfig SQLite settings, Linux device-fingerprint request, and game-process lifecycle; schema={schemaVersion}, rows={settingCount}, stable identity, ext fields, live process registration/exit cleanup, global/per-game round-trip, cache reset.");
+    Console.WriteLine($"PASS: upstream AppConfig SQLite settings, Linux device-fingerprint request, game-process lifecycle, unsupported game-registry access without JSON fallback, schema={schemaVersion}, rows={settingCount}, stable identity, ext fields, and global/per-game settings round-trip.");
 }
 finally
 {

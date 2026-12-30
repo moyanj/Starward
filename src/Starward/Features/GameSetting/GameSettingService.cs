@@ -1,7 +1,6 @@
 using Starward.Core;
 using System;
 using System.IO;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -250,7 +249,7 @@ internal static class GameSettingService
     public static (int MaxLuminance, int SceneLuminance, int UILuminance) GetGenshinHDRLuminance(GameBiz biz)
     {
         int max = 1000, scene = 300, ui = 350;
-        if (biz.Game is GameBiz.hk4e)
+        if (OperatingSystem.IsWindows() && biz.Game is GameBiz.hk4e)
         {
             string key = biz.GetGameRegistryKey();
             byte[]? data = ReadValue(key, GENERAL_DATA_h2389025596, null) as byte[];
@@ -274,11 +273,13 @@ internal static class GameSettingService
 
 
 
-    private static readonly object LinuxStoreLock = new();
-
-    /// <summary>Reads a per-game JSON value from the Linux user data directory.</summary>
+    /// <summary>Reads the original Windows game registry value.</summary>
     private static object? ReadValue(string keyPath, string valueName, object? defaultValue)
     {
+        EnsureWindowsRegistrySupported();
+        return Microsoft.Win32.Registry.GetValue(keyPath, valueName, defaultValue);
+
+        /*
         lock (LinuxStoreLock)
         {
             JsonObject values = LoadLinuxValues(keyPath);
@@ -294,11 +295,16 @@ internal static class GameSettingService
                 _ => defaultValue,
             };
         }
+        */
     }
 
-    /// <summary>Writes a per-game JSON value atomically in the Linux user data directory.</summary>
+    /// <summary>Writes the original Windows game registry value.</summary>
     private static void WriteValue(string keyPath, string valueName, object value)
     {
+        EnsureWindowsRegistrySupported();
+        Microsoft.Win32.Registry.SetValue(keyPath, valueName, value);
+
+        /*
         lock (LinuxStoreLock)
         {
             string target = GetLinuxStorePath(keyPath);
@@ -315,7 +321,17 @@ internal static class GameSettingService
             File.WriteAllText(temporary, values.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
             File.Move(temporary, target, overwrite: true);
         }
+        */
     }
+
+    private static void EnsureWindowsRegistrySupported()
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Game settings that require the Windows registry are not supported on Linux yet.");
+    }
+
+    /*
+    private static readonly object LinuxStoreLock = new();
 
     private static JsonObject LoadLinuxValues(string keyPath)
     {
@@ -327,9 +343,10 @@ internal static class GameSettingService
 
     private static string GetLinuxStorePath(string keyPath)
     {
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(keyPath));
+        byte[] hash = System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(keyPath));
         return Path.Combine(AppConfig.UserDataFolder, "GameSettings", Convert.ToHexString(hash) + ".json");
     }
+    */
 
 
 
