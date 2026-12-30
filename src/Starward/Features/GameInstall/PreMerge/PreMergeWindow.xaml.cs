@@ -11,10 +11,10 @@ using Starward.Features.GameLauncher;
 using Starward.Features.GameSelector;
 using Starward.GameInstall;
 using Starward.GameInstall.Model;
+using Starward.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -530,7 +530,7 @@ public sealed partial class PreMergeWindow : WindowBase
 
 
 
-    private void Button_OpenFolder_Click(object sender, RoutedEventArgs e)
+    private async void Button_OpenFolder_Click(object sender, RoutedEventArgs e)
     {
         try
         {
@@ -538,7 +538,7 @@ public sealed partial class PreMergeWindow : WindowBase
             string? path = installPath is null ? null : Path.Join(installPath, "staging");
             if (Directory.Exists(path))
             {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+                await FileDialogHelper.OpenPathAsync(path);
             }
         }
         catch (Exception ex)
