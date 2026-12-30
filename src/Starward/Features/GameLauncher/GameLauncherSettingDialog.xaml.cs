@@ -542,6 +542,7 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
 
     private void InitializeStartArgument()
     {
+        StackPanel_LaunchGameUsingCMD.Visibility = OperatingSystem.IsWindows() ? Visibility.Visible : Visibility.Collapsed;
         StartGameArgument = AppConfig.GetStartArgument(CurrentGameId);
         EnableThirdPartyTool = AppConfig.GetEnableThirdPartyTool(CurrentGameId);
         ThirdPartyToolPath = GameLauncherService.GetThirdPartyToolPath(CurrentGameId);
