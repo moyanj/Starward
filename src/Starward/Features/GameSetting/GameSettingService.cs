@@ -276,14 +276,9 @@ internal static class GameSettingService
 
     private static readonly object LinuxStoreLock = new();
 
-    /// <summary>Reads the original registry value on Windows and a per-game JSON value on Linux.</summary>
+    /// <summary>Reads a per-game JSON value from the Linux user data directory.</summary>
     private static object? ReadValue(string keyPath, string valueName, object? defaultValue)
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return Microsoft.Win32.Registry.GetValue(keyPath, valueName, defaultValue);
-        }
-
         lock (LinuxStoreLock)
         {
             JsonObject values = LoadLinuxValues(keyPath);
@@ -301,20 +296,13 @@ internal static class GameSettingService
         }
     }
 
-    /// <summary>Writes the original registry value on Windows and an atomic JSON value on Linux.</summary>
+    /// <summary>Writes a per-game JSON value atomically in the Linux user data directory.</summary>
     private static void WriteValue(string keyPath, string valueName, object value)
     {
-        if (OperatingSystem.IsWindows())
-        {
-            Microsoft.Win32.Registry.SetValue(keyPath, valueName, value);
-            return;
-        }
-
         lock (LinuxStoreLock)
         {
-            string directory = Path.Combine(AppConfig.UserDataFolder, "GameSettings");
-            Directory.CreateDirectory(directory);
             string target = GetLinuxStorePath(keyPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             JsonObject values = LoadLinuxValues(keyPath);
             values[valueName] = value switch
             {
