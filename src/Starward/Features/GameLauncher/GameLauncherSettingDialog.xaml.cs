@@ -20,7 +20,6 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
-using Windows.Storage;
 using Windows.System;
 
 namespace Starward.Features.GameLauncher;
@@ -248,7 +247,7 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
         {
             if (Directory.Exists(InstallPath))
             {
-                await Launcher.LaunchUriAsync(new Uri(InstallPath));
+                await FileDialogHelper.OpenPathAsync(InstallPath);
             }
         }
         catch { }
@@ -583,10 +582,10 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
             if (File.Exists(ThirdPartyToolPath))
             {
                 var folder = Path.GetDirectoryName(ThirdPartyToolPath);
-                var file = await StorageFile.GetFileFromPathAsync(ThirdPartyToolPath);
-                var option = new FolderLauncherOptions();
-                option.ItemsToSelect.Add(file);
-                await Launcher.LaunchFolderPathAsync(folder, option);
+                if (folder is not null)
+                {
+                    await FileDialogHelper.OpenPathAsync(folder);
+                }
             }
         }
         catch (Exception ex)
@@ -678,7 +677,7 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
             string path = Path.Join(AppConfig.UserDataFolder, "bg", CustomBg);
             if (File.Exists(path))
             {
-                await Launcher.LaunchUriAsync(new Uri(path));
+                await FileDialogHelper.OpenPathAsync(path);
             }
         }
         catch { }
